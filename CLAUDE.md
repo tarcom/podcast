@@ -980,8 +980,8 @@ var et bevidst valg, fordi qBittorrent ikke gemmer hvilken regel en torrent kom 
   Podcast + TV skjuler dem, tokenet huskes efter genindlæsning, og et ugyldigt token glemmes.
 
 ## DR TV som video i Torrents + oprydning på 5 TB-disken (2026-10-28)
-De DR TV-programmer, der følges i appen (`added_via='drtv'`, i dag Debatten, Deadline og
-Kommissionen), hentes som video til `/5TB_DISK/Torrents`. Hvert afsnit får sin egen mappe, ligesom en torrent,
+De DR TV-programmer, der følges i appen (`added_via='drtv'`, i dag Debatten, Deadline,
+Kommissionen, Verdenssituationen med Clement og Signe Moldes Roadshow), hentes som video til `/5TB_DISK/Torrents`. Hvert afsnit får sin egen mappe, ligesom en torrent,
 og ligger derfor sammen med torrents i Kodi (`smb://htpc/5TB_DISK/Torrents/`, sorteret efter
 dato) og i appens 🧲 Torrent. Robinson (Viaplay) er kopibeskyttet og kommer ikke med.
 
