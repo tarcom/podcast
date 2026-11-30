@@ -4,7 +4,7 @@
 // Udgaverne, siden kender til:
 //   1.x  (UA «/1.0»)  den første WebView-app. Pause = notifikationen forsvinder efter et minut.
 //   3.x               holder afspilleren i forgrunden under pause (24 timer), genopretter siden
-//                     hvis Android dræber den, signalerer forgrund/baggrund, broen til Stuen.
+//                     hvis Android dræber den, signalerer forgrund/baggrund, broen til tv-helper.
 //   3.1               video fra HTPC i telefonens egen afspiller (aabnVideo), notifikationer om
 //                     nye afsnit med ★★★, og app'en ser selv efter en ny udgave (opdater).
 //   3.2               sin egen log (loggHent, signalet dkpod:logg): kommandoer og deres afsender

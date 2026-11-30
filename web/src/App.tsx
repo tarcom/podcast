@@ -72,7 +72,6 @@ import type { EpisodeRow, Favorite, Podcast } from './types'
 import { FuldSpiller, MiniSpiller } from './Spiller'
 import { FjernSpiller, FjernTid, MaalVaelger } from './Fjern'
 import { fmtClock } from './lib/format'
-import Stuen from './Stuen'
 import { VideoSpiller } from './Video'
 import Lyd from './Lyd'
 import {
@@ -90,7 +89,7 @@ import {
   IkonVideo,
 } from './ikoner'
 
-type Tab = 'explore' | 'favorites' | 'queue' | 'downloads' | 'stuen' | 'lyd'
+type Tab = 'explore' | 'favorites' | 'queue' | 'downloads' | 'lyd'
 type DlState = 'idle' | 'queued' | 'busy' | 'done' | 'error'
 type LangMode = 'da-first' | 'da-only' | 'all'
 type Reach = 'ukendt' | 'ok' | 'ude'
@@ -111,6 +110,18 @@ type TvSession = {
   image?: string
 }
 const STUEN: TvMaal = { id: 'stuen', navn: "Tv'et i stuen", type: 'tv' }
+
+// Må siden spørge HTPC (tv-helper) om tv'ets status? I Android-app'en altid: kaldene går gennem
+// app'en, og der kommer ingen dialog. I en browser først, når tv'et har været brugt på enheden,
+// fordi Chrome så spørger om lov til lokalnetværket. Nøglen hedder stadig `stuenBrugt` efter fanen
+// Stuen (fjernet 2026-11-30, fjernbetjeningen er aogj.com/tv og Kodi på tv'et), så en enhed, der
+// allerede har sagt ja, beholder det.
+function maaSpoergeTv(): boolean {
+  return inAndroidApp || loadPref('stuenBrugt', false)
+}
+function tvErBrugt(): void {
+  savePref('stuenBrugt', true)
+}
 
 // DR's nummer på et DR TV-afsnit (…/drtv/episode/deadline_633509) — det samme, som
 // podcast/scraper/drtv_hent.py gemmer det hentede afsnit under.
@@ -504,8 +515,7 @@ export default function App() {
     }
   }, [rate])
 
-  // Stuen (tv'et): status hentes her, fordi den også bruges til at følge en podcast på tv'et.
-  const [stuenMappe, setStuenMappe] = useState('')
+  // Tv'et: status hentes her til "Afspil på …" og til at følge en podcast, der spiller på tv'et.
   const [tvStat, setTvStat] = useState<TvStatus | null>(null)
   const [tvReach, setTvReach] = useState<Reach>('ukendt')
   const [tvSession, setTvSession] = useState<TvSession | null>(() =>
@@ -520,10 +530,6 @@ export default function App() {
   const maalHentet = useRef(0)
   const [fjernOpen, setFjernOpen] = useState(false) // styringen af det, der spiller et andet sted
   const fjernOpenRef = useRef(false)
-  const tabRef = useRef(tab)
-  useEffect(() => {
-    tabRef.current = tab
-  }, [tab])
   useEffect(() => {
     tvSessionRef.current = tvSession
     savePref('tvSession', tvSession)
@@ -897,7 +903,7 @@ export default function App() {
     return true
   }, [savePositionNow])
 
-  // ---------- Stuen: status fra tv'et ----------
+  // ---------- tv'et: status fra tv-helper på HTPC ----------
   const tvTimer = useRef(0)
   const nativeHidden = useRef(false) // Android-app'en har meldt "baggrund"
   const lastTvPos = useRef<{ pos: number; dur: number } | null>(null)
@@ -981,12 +987,9 @@ export default function App() {
       }
     }
     if (!visible() || nativeHidden.current) return
-    // Stuen viser tv'et live; styringen af en højttaler/tv'et (fjernOpen) og et job, der er i gang
-    // (tænder tv'et …), vises tæt på live; ellers følges et afsnit dér hvert 15. sek.
-    const ms =
-      tabRef.current === 'stuen'
-        ? jobIGang(st) ? 1000 : 2500
-        : fjernOpenRef.current || jobIGang(st) ? 2000 : tvSessionRef.current ? 15_000 : 0
+    // Styringen af en højttaler/tv'et (fjernOpen) og et job, der er i gang (tænder tv'et …), vises
+    // tæt på live; ellers følges et afsnit dér hvert 15. sek.
+    const ms = fjernOpenRef.current || jobIGang(st) ? 2000 : tvSessionRef.current ? 15_000 : 0
     if (ms) tvTimer.current = window.setTimeout(() => pollTvRef.current(), ms)
   }, [followTvSession])
   useEffect(() => {
@@ -1019,7 +1022,7 @@ export default function App() {
       checkVersion()
       const el = audioRef.current
       if (currentRef.current && el && el.paused) syncFromServer()
-      if (tabRef.current === 'stuen' || tvSessionRef.current || loadPref('stuenBrugt', false)) pollTvSoon(50)
+      if (tvSessionRef.current || maaSpoergeTv()) pollTvSoon(50)
     },
     [loadFavorites, loadQueue, refreshFromFeeds, loadTorrents, checkVersion, syncFromServer, pollTvSoon],
   )
@@ -1079,7 +1082,7 @@ export default function App() {
         loadTorrents()
       })
       checkVersion()
-      if (loadPref('stuenBrugt', false) || tvSessionRef.current) pollTvSoon(400)
+      if (maaSpoergeTv() || tvSessionRef.current) pollTvSoon(400)
       // popularitet er pynt — fejler den, skal resten af app'en være upåvirket
       getCharts()
         .then((c) => {
@@ -1134,21 +1137,13 @@ export default function App() {
       .finally(() => setExploreBusy(false))
   }, [results.length])
 
-  const openStuen = useCallback(() => {
-    tabRef.current = 'stuen'
-    setTab('stuen')
-    savePref('stuenBrugt', true)
-    pollTvSoon(0)
-  }, [pollTvSoon])
-
   const selectTab = useCallback(
     (t: Tab) => {
       if (t === 'explore') openExplore()
-      else if (t === 'stuen') openStuen()
       else setTab(t)
       window.scrollTo(0, 0)
     },
-    [openExplore, openStuen],
+    [openExplore],
   )
 
   // ---------- explore ----------
@@ -1893,6 +1888,7 @@ export default function App() {
   // Vælg hvor: stederne hentes fra tv-helper, når vælgeren åbnes (højst hvert halve minut).
   const openMaal = useCallback((ep: EpisodeRow) => {
     setMaalFor(ep)
+    tvErBrugt()
     if (Date.now() - maalHentet.current < 30_000) return
     setMaalHenter(true)
     tvMaal()
@@ -1907,7 +1903,7 @@ export default function App() {
       .finally(() => setMaalHenter(false))
   }, [])
 
-  // En video fra disken på tv'et: Kodi spiller den, og Stuen åbnes med fjernbetjeningen.
+  // En video fra disken på tv'et: Kodi spiller den, og den styres med tv'ets fjernbetjening.
   const playVideoOnTv = useCallback(
     async (v: TvVideo) => {
       try {
@@ -1920,11 +1916,11 @@ export default function App() {
         )
         return
       }
+      tvErBrugt()
       setOpenEpisode(null)
       showToast("Sendt til tv'et — det tænder af sig selv")
-      openStuen()
     },
-    [showToast, openStuen],
+    [showToast],
   )
 
   // Og på telefonen: i app'en (3.1) åbner den telefonens egen afspiller (Kodi, VLC …) med
@@ -2245,7 +2241,6 @@ export default function App() {
     { key: 'favorites', label: 'Favoritter', icon: <IkonStjerne /> },
     ...(canDownload ? [{ key: 'downloads' as Tab, label: 'Hentet', icon: <IkonHentet />, badge: downloads.length }] : []),
     { key: 'explore', label: 'Udforsk', icon: <IkonUdforsk /> },
-    { key: 'stuen', label: 'Stuen', icon: <IkonTv /> },
     // Sonos og radioen i stuen — Allans genveje fra BOOK6 (sonos-tray), 2026-11-17
     { key: 'lyd', label: 'Lyd', icon: <IkonHoejttaler /> },
   ]
@@ -2592,17 +2587,6 @@ export default function App() {
         </section>
       )}
 
-      {tab === 'stuen' && (
-        <Stuen
-          aktiv={tab === 'stuen'}
-          status={tvStat}
-          naas={tvReach}
-          mappe={stuenMappe}
-          setMappe={setStuenMappe}
-          pollSnart={pollTvSoon}
-        />
-      )}
-
       {tab === 'lyd' && <Lyd aktiv />}
 
       {openPodcast && (
@@ -2772,8 +2756,8 @@ export default function App() {
       <div className="bund">
         {toast && <div className="toast" role="status">{toast}</div>}
         {/* En podcast på tv'et eller en højttaler: tryk for at styre den (pause, spol, lydstyrke,
-            fortsæt på telefonen). I Stuen står tv'ets egen fjernbetjening i forvejen. */}
-        {tvSession && (fjernNu?.spiller || fjernStarter) && !(tab === 'stuen' && (tvSession.maal || 'stuen') === 'stuen') && (
+            fortsæt på telefonen). */}
+        {tvSession && (fjernNu?.spiller || fjernStarter) && (
           <div className="fjernbjaelke">
             <button className="fjern-aabn" onClick={() => setFjernOpen(true)} title="Styr det, der spiller">
               {(tvSession.maal || 'stuen') === 'stuen' ? <IkonTv size={17} /> : <IkonCast size={17} />}
@@ -2880,10 +2864,6 @@ export default function App() {
           trin={fjernStarter ? tvStat?.job?.trin || 'Starter' : null}
           onKontrol={fjernKontrol}
           onTelefon={takeBack}
-          onStuen={() => {
-            setFjernOpen(false)
-            openStuen()
-          }}
           onLuk={() => setFjernOpen(false)}
         />
       )}

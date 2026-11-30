@@ -1,5 +1,6 @@
-// Stuen: fjernbetjeningen til tv'et (LG + Kodi + Denon) — tjenesten tv-helper på HTPC, projektet
-// `tv`. Den samme tjeneste ligger bag aogj.com/tv; her er den en fane i podcast-app'en.
+// Tv'et i stuen (LG + Kodi + Denon), Google Home-højttalerne og fanen Lyd — tjenesten tv-helper på
+// HTPC, projektet `tv`. Her bruges den til "Afspil på …", video fra HTPC og Lyd. Fjernbetjeningen
+// til tv'et var fanen Stuen indtil 2026-11-30; nu er den aogj.com/tv (og Kodi på tv'et).
 //
 // TO VEJE TIL HTPC:
 // - I Chrome henter siden direkte fra http://192.168.1.85:8097. Det kræver, at Chrome har givet
@@ -11,21 +12,6 @@
 import { host } from './native'
 
 export const TV_BASE = 'http://192.168.1.85:8097'
-
-export type TvPost = {
-  sti: string
-  navn: string
-  mappe: boolean
-  antal?: number
-  tid: number
-  str?: number
-  strm?: boolean
-  afspil?: string | null
-  titel: string
-  opl?: string | null
-  set?: number | null
-  kilde?: string
-}
 
 export type TvMeta = { episodeId?: number; feedId?: number; durationSec?: number }
 
@@ -145,8 +131,6 @@ function kald<T>(metode: 'GET' | 'POST', sti: string, krop?: unknown, timeoutMs 
   return host?.tvKald ? viaApp<T>(metode, sti, krop, timeoutMs) : viaFetch<T>(metode, sti, krop, timeoutMs)
 }
 
-export const tvListe = (mappe = '') =>
-  kald<{ poster: TvPost[]; scannet: number }>('GET', `/api/liste?mappe=${encodeURIComponent(mappe)}`, undefined, 20000)
 export const tvStatus = () => kald<TvStatus>('GET', '/api/status')
 export const tvAfspil = (sti: string) => kald<{ ok: boolean }>('POST', '/api/afspil', { sti })
 /** En podcast på tv'et (maal "stuen") eller en højttaler: afspilles fra `start` sekunder. */
@@ -171,9 +155,6 @@ export const tvFind = (q: { navn?: string; drtv?: string }) =>
     undefined,
     20000,
   )
-export const tvTaend = () => kald<{ ok: boolean }>('POST', '/api/taend', {})
-export const tvKontrol = (handling: string, ekstra: Record<string, unknown> = {}) =>
-  kald<{ ok: boolean }>('POST', '/api/kontrol', { handling, ...ekstra })
 
 /** Et job (tænd, afspil) er i gang på HTPC, hvis trinnet er nyt og ikke et sluttrin. */
 export function jobIGang(s: TvStatus | null): boolean {
@@ -181,28 +162,10 @@ export function jobIGang(s: TvStatus | null): boolean {
   return !!j?.trin && !['Afspiller', 'Klar', 'Fejl'].includes(j.trin) && Date.now() / 1000 - j.tid < 120
 }
 
-// ---------- formatering (samme som aogj.com/tv) ----------
-export function tvDato(sek: number): string {
-  const d = new Date(sek * 1000)
-  const nu = new Date()
-  const dage = Math.round((new Date(nu.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5)
-  const kl = d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })
-  if (dage === 0) return 'i dag ' + kl
-  if (dage === 1) return 'i går ' + kl
-  const opt: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
-  if (d.getFullYear() !== nu.getFullYear()) opt.year = 'numeric'
-  return d.toLocaleDateString('da-DK', opt)
-}
-
-export function tvStr(b?: number): string {
-  if (!b) return ''
-  return b >= 1e9 ? (b / 1e9).toLocaleString('da-DK', { maximumFractionDigits: 1 }) + ' GB' : Math.round(b / 1e6) + ' MB'
-}
-
 // ---------- fanen Lyd: Sonos og radioen i stuen ----------
 // tv-helper sender Sonos videre til sonos_helper på HTPC (samme som CYD-boardene, aogj.com/sonos
 // og sonos-tray på BOOK6) og styrer selv radioen på Denon'en med HEOS — det, der før kun var
-// sonos-tray's radioikon. Samme vej som Stuen, så det også virker i Android-app'en.
+// sonos-tray's radioikon. Samme vej som resten, så det også virker i Android-app'en.
 export type SonosGruppe = {
   coord: string
   members: string[]

@@ -91,7 +91,6 @@ export function FjernSpiller({
   trin,
   onKontrol,
   onTelefon,
-  onStuen,
   onLuk,
 }: {
   titel: string
@@ -103,7 +102,6 @@ export function FjernSpiller({
   trin: string | null // "Tænder tv'et" osv., mens det starter
   onKontrol: (handling: string, ekstra?: Record<string, unknown>) => void
   onTelefon: () => void
-  onStuen: () => void
   onLuk: () => void
 }) {
   const tid = useLiveTid(status, statusAt)
@@ -189,11 +187,6 @@ export function FjernSpiller({
           <button className="pille" onClick={() => onKontrol('stop')} title="Stop afspilningen dér">
             <IkonStop size={13} /> Stop
           </button>
-          {tv && (
-            <button className="pille" onClick={onStuen} title="Fjernbetjeningen til tv'et (undertekster, sluk …)">
-              <IkonTv size={15} /> Stuen
-            </button>
-          )}
         </div>
       </div>
     </div>

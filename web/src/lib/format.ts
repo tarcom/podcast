@@ -1,4 +1,4 @@
-// Tids- og hastighedsformat, der bruges flere steder (afspilleren, køen, Stuen).
+// Tids- og hastighedsformat, der bruges flere steder (afspilleren, køen, styringen af tv'et).
 
 /** Klokke-format til tidslinjer: m:ss eller t:mm:ss. */
 export function fmtClock(sec: number): string {

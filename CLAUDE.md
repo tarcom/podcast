@@ -49,6 +49,29 @@ er lette at snuble over.
 - Deploy = FTP only (`.ftp-credentials`, delt med de andre aogj.com-projekter). Kør
   `?action=migrate` én gang efter første deploy for at oprette tabeller.
 
+## 2026-11-30 (eftermiddag): fanen Stuen er fjernet
+
+Allans valg. Film og serier ses fra **Kodi på tv'et** (`kodi-lg`, disken over NFS/SMB), og
+fjernbetjeningen findes stadig som **aogj.com/tv** (projektet `tv`). Tv-tjenesten startede kun tre
+gange noget på tv'et fra 18/11 til 30/11 (journalen for `tv-helper`), og fanen fyldte i bundmenuen.
+Bundmenuen har nu fem faner: Kø, Favoritter, Hentet, Udforsk og Lyd.
+
+- **Tilbage og uændret:** "Afspil på …" for podcasts (tv'et og Google Home-højttalerne) med
+  styringen (`FjernSpiller`), "Afspil på tv'et"/"på telefonen" for torrents og DR TV fra HTPC, og
+  fanen Lyd. De bruger `lib/tv.ts` direkte. Væk: `Stuen.tsx`, dens CSS, `tvListe`, `tvTaend`,
+  `tvKontrol`, `tvDato`, `tvStr`, `TvPost` og seks ikoner, der kun blev brugt dér.
+- **En video fra disken på tv'et** åbnede før Stuen som fjernbetjening; nu kommer kun beskeden
+  ("Sendt til tv'et"), og den styres med tv'ets egen fjernbetjening. Knappen "Stuen" i styringen af
+  en podcast på tv'et er også væk.
+- **Hvornår siden spørger HTPC om tv'et** (`maaSpoergeTv()`): i Android-app'en altid (kaldene går
+  gennem app'en, ingen dialog); i en browser først, når tv'et har været brugt på enheden, fordi
+  Chrome spørger om lov til lokalnetværket. Før var det "når Stuen har været åbnet". Nøglen hedder
+  stadig `stuenBrugt`, så enheder, der har sagt ja, beholder det, og den sættes nu af "Afspil på …"
+  og "Afspil på tv'et" (`tvErBrugt()`).
+- **Test:** `test_web.py` 23/23 (fem faner og ingen Stuen; Lyd tegnes i stedet for Stuens liste),
+  `test_video_web.py` 27/27. Android-testen `resten` afprøver broen til HTPC direkte med
+  `AndroidHost.tvKald` (`/api/status` og `/api/maal`) i stedet for gennem fanen; ikke kørt endnu.
+
 ## 2026-11-30: Vodcasts — se eller hør (YouTube-udgaven af afsnittene)
 
 Mange af favoritterne udgiver også afsnittene som video på YouTube. Findes videoen, står der
@@ -345,7 +368,7 @@ skulle huskes pr. enhed. Desuden er fjernbetjeningen fra `tv` (aogj.com/tv) nu e
 åbner filtreret, ses på de tændte mærkater og på **"Viser N af M · X uhørte"**. 🧲 Torrent i et
 gemt filter droppes på en enhed uden koden.
 
-### Stuen (fanen, `Stuen.tsx` + `lib/tv.ts`)
+### Stuen (fanen, `Stuen.tsx` + `lib/tv.ts`) — FJERNET 2026-11-30, se øverst
 Samme tjeneste som aogj.com/tv (`tv-helper` på HTPC, port 8097, projektet `tv`): status, alt på
 disken nyeste øverst, mapper, søgning, tænd/sluk (sluk kræver to tryk), og når noget spiller:
 spol, pause, stop, undertekster, lydspor og Denon'ens lydstyrke. **Virker kun hjemme.**

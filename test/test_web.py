@@ -1,7 +1,7 @@
 """Afprøver web-bygget i headless Chrome mod test/testproxy.py (test-enheden claude-test).
 
 Kræver: npm run build, python test/seed_testenhed.py, python test/testproxy.py (i baggrunden).
-Rører kun stuen med læsning (status og liste) — intet tændes. Skærmbilleder i %TEMP%/podcast-shots."""
+Rører kun HTPC med læsning (fanen Lyds status) — intet tændes. Skærmbilleder i %TEMP%/podcast-shots."""
 import json
 import os
 import sys
@@ -73,7 +73,8 @@ try:
     ok(n and n > 50, f'køen er tegnet ({n} afsnit)')
     nav = d.find_element(By.CSS_SELECTOR, 'nav.tabs')
     ok(js("return getComputedStyle(arguments[0]).position", nav) == 'fixed', 'fanerne ligger fast i bunden på mobil')
-    ok(len(d.find_elements(By.CSS_SELECTOR, 'nav.tabs button')) == 6, 'seks faner: Kø, Favoritter, Hentet, Udforsk, Stuen, Lyd')
+    faner = [b.text.strip() for b in d.find_elements(By.CSS_SELECTOR, 'nav.tabs button')]
+    ok(len(faner) == 5 and not any('Stuen' in f for f in faner), f'fem faner, ingen Stuen (fjernet 30/11): {faner}')
     time.sleep(1.5)
     shot('01-koe-lys')
 
@@ -175,28 +176,11 @@ try:
     ok(wait(lambda: len(d.find_elements(By.CSS_SELECTOR, '.card')) >= 4), 'Favoritter tegnes')
     shot('07-favoritter')
 
-    # Stuen: kun læsning (status + liste) — ingen tryk, der tænder noget
+    # Lyd (nu den femte fane): kun at den tegnes — status fra HTPC, intet tændes
     d.find_elements(By.CSS_SELECTOR, 'nav.tabs button')[4].click()
-    n = wait(lambda: len(d.find_elements(By.CSS_SELECTOR, '.stuen-liste li button')), 30)
-    ok(n and n > 5, f'Stuen viser disken fra HTPC ({n} poster)')
-    tilstand = wait(lambda: d.find_element(By.CSS_SELECTOR, '.stuen-tilstand').text not in ('', 'Henter …') and d.find_element(By.CSS_SELECTOR, '.stuen-tilstand').text, 15)
-    ok(tilstand, f'Stuen viser tv-status: {tilstand}')
+    ok(wait(lambda: d.find_element(By.CSS_SELECTOR, 'section.panel.lyd')), 'fanen Lyd tegnes')
     time.sleep(1)
-    shot('08-stuen')
-    d.execute_cdp_cmd('Emulation.setEmulatedMedia', {'features': [{'name': 'prefers-color-scheme', 'value': 'dark'}]})
-    time.sleep(0.5)
-    shot('09-stuen-moerk')
-    # søg og åbn en mappe (kun navigation)
-    mappe = [b for b in d.find_elements(By.CSS_SELECTOR, '.stuen-liste li button') if b.find_elements(By.CSS_SELECTOR, '.pil')]
-    if mappe:
-        # Midt på skærmen: ellers kan den første mappe ligge bag bundmenuen (sket 24/11)
-        js("arguments[0].scrollIntoView({block: 'center'})", mappe[0])
-        time.sleep(0.3)
-        mappe[0].click()
-        ok(wait(lambda: d.find_element(By.CSS_SELECTOR, '.stuen-op')), 'en mappe kan åbnes, og der er en Tilbage-knap')
-        ok(js("return window.__dkPodTilbage()") is True, "Androids tilbage-knap går en mappe op")
-        time.sleep(0.5)
-        ok(not d.find_elements(By.CSS_SELECTOR, '.stuen-op'), 'og står så i den samlede liste igen')
+    shot('08-lyd')
 
     fejl = [e for e in d.get_log('browser') if e['level'] == 'SEVERE' and '192.168' not in e['message']]
     ok(not fejl, f'ingen fejl i konsollen ({[e["message"][:120] for e in fejl]})')

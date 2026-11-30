@@ -86,37 +86,13 @@ export const IkonNed = ({ size = 22, className }: P) => svg(size, className, <pa
 export const IkonMaane = ({ size = 22, className }: P) =>
   svg(size, className, <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />)
 
-export const IkonStroem = ({ size = 22, className }: P) =>
-  svg(size, className, <>
-    <path d="M12 3v8" />
-    <path d="M6.6 6.6a8 8 0 1 0 10.8 0" />
-  </>)
-
-export const IkonMappe = ({ size = 22, className }: P) =>
-  svg(size, className, <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />)
-
-export const IkonTerning = ({ size = 22, className }: P) =>
-  svg(size, className, <>
-    <rect x="4" y="4" width="16" height="16" rx="3" />
-    <circle cx="9" cy="9" r="1.3" fill="currentColor" />
-    <circle cx="15" cy="15" r="1.3" fill="currentColor" />
-    <circle cx="12" cy="12" r="1.3" fill="currentColor" />
-  </>)
-
 export const IkonStop = ({ size = 22, className }: P) => svg(size, className, <rect x="6" y="6" width="12" height="12" rx="2" />, true)
-
-export const IkonSpolLangt = ({ size = 22, className }: P) =>
-  svg(size, className, <path d="M11 6v12l-8.5-6L11 6zm9.5 0v12L12 12l8.5-6z" />, true)
 
 export const IkonHoejttaler = ({ size = 22, className }: P) =>
   svg(size, className, <>
     <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
     <path d="M16 9a4 4 0 0 1 0 6" />
   </>)
-
-export const IkonPil = ({ size = 18, className }: P) => svg(size, className, <path d="M9 6l6 6-6 6" />)
-
-export const IkonVenstre = ({ size = 18, className }: P) => svg(size, className, <path d="M15 18l-6-6 6-6" />)
 
 export const IkonOpdater = ({ size = 18, className }: P) =>
   svg(size, className, <>

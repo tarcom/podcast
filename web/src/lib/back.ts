@@ -1,6 +1,6 @@
 // Androids tilbage-knap i app'en: MainActivity spørger `window.__dkPodTilbage()`, før den lægger
 // app'en i baggrunden. Det øverste, der er åbent (afspilleren i fuld størrelse, en pop-up, en
-// mappe i Stuen), lukkes først. Hver del registrerer sin egen lukker, mens den er åben; den
+// video), lukkes først. Hver del registrerer sin egen lukker, mens den er åben; den
 // senest registrerede vinder.
 const stack: (() => boolean)[] = []
 
