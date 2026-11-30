@@ -9,6 +9,8 @@
 //                     nye afsnit med ★★★, og app'en ser selv efter en ny udgave (opdater).
 //   3.2               sin egen log (loggHent, signalet dkpod:logg): kommandoer og deres afsender
 //                     (bilen, notifikationen), sidens proces lukket, swipe, hvorfor processen døde.
+//   3.4               video fra YouTube (vodcasts, Video.tsx): YouTube-afspillerens fuld skærm virker
+//                     (WebChromeClient), og skærmen holdes tændt, mens videoen spiller (holdSkaerm).
 type AndroidHost = {
   luk?: () => void
   version?: () => string
@@ -19,6 +21,8 @@ type AndroidHost = {
   ventendeAfsnit?: () => string
   /** Fra 3.2: app'ens egne loghændelser siden sidst, som JSON-liste (tømmes). Se lib/logg.ts. */
   loggHent?: () => string
+  /** Fra 3.4: hold skærmen tændt (true), mens en video spiller, og slip den igen (false). */
+  holdSkaerm?: (taendt: boolean) => void
 }
 
 export const host: AndroidHost | undefined =
@@ -43,6 +47,22 @@ const LATEST_NUM = LATEST_APK.split('.').reduce((a, x, i) => a + Number(x) * [10
 export const appOutdated = inAndroidApp && appVersionNum < LATEST_NUM
 /** Kan app'en selv hente og installere en ny udgave (3.1 og frem)? */
 export const kanOpdatereSelv = !!host?.opdater
+
+/** Virker YouTube-afspillerens knap til fuld skærm? I en browser altid; i app'en først fra 3.4,
+ *  hvor WebView'en har en WebChromeClient, der kan vise den. */
+export const kanFuldskaerm = !inAndroidApp || appVersionNum >= 30400
+
+/** Hold skærmen tændt, mens en video spiller (app'en fra 3.4). I en browser gør Video.tsx det selv
+ *  med Screen Wake Lock. */
+export function holdSkaerm(taendt: boolean): boolean {
+  if (!host?.holdSkaerm) return false
+  try {
+    host.holdSkaerm(taendt)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** Afspil en video i telefonens egen afspiller (Kodi, VLC …). Kun i app'en fra 3.1. */
 export function aabnVideoIApp(url: string, titel: string, type: string): boolean {

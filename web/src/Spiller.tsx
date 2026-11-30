@@ -1,7 +1,7 @@
 // Afspilleren: den lille bjælke nederst (altid synlig, når der står et afsnit) og den store
 // visning, der åbnes ved et tryk på bjælken — med stort cover, spoling, hastighed, sove-timer,
 // "afspil på …" og "luk". Kun visning: al tilstand og al lyd ligger i App.tsx.
-import { IkonCast, IkonFrem, IkonLuk, IkonMaane, IkonNed, IkonPause, IkonPlay, IkonTilbage } from './ikoner'
+import { IkonCast, IkonFrem, IkonLuk, IkonMaane, IkonNed, IkonPause, IkonPlay, IkonTilbage, IkonVideo } from './ikoner'
 import { fmtClock, fmtRate } from './lib/format'
 import type { EpisodeRow } from './types'
 
@@ -77,6 +77,7 @@ export function FuldSpiller({
   sleepLeft,
   onSleep,
   onCast,
+  onVideo,
   onInfo,
   meta,
 }: Faelles & {
@@ -89,6 +90,7 @@ export function FuldSpiller({
   sleepLeft: number
   onSleep: () => void
   onCast?: () => void // "Afspil på …": tv'et eller en højttaler (kun hjemme)
+  onVideo?: () => void // "Se video": afsnittet findes også på YouTube (Video.tsx)
   onInfo: () => void
   meta: string
 }) {
@@ -157,6 +159,11 @@ export function FuldSpiller({
           {onCast && (
             <button className="pille" onClick={onCast} title="Spil afsnittet på tv'et eller en højttaler, fra hvor du er nu">
               <IkonCast size={15} /> Afspil på …
+            </button>
+          )}
+          {onVideo && (
+            <button className="pille" onClick={onVideo} title="Se YouTube-udgaven fra der, hvor du er nu">
+              <IkonVideo size={15} /> Se video
             </button>
           )}
           <button className="pille" onClick={onInfo}>

@@ -75,6 +75,9 @@ function normalizeEpisodeRow(r: RawRecord): EpisodeRow {
     playedAt: (r.played_at as string | null) ?? null,
     positionSec: n(r.position_sec),
     updatedAt: (r.updated_at as string | null) ?? null,
+    videoId: s(r.video_id) || undefined,
+    videoDurationSec: n(r.video_duration_sec) || undefined,
+    savedDurationSec: n(r.state_duration_sec) || undefined,
   }
 }
 
@@ -270,6 +273,12 @@ export async function setState(
   payload: { episodeId: number; feedId: number; played?: boolean; positionSec?: number; durationSec?: number },
 ): Promise<void> {
   await apiPost({ deviceId, ...payload }, { action: 'state.set' })
+}
+
+// "Forkert video?": HTPC parrede afsnittet med en video, der ikke er den. Serveren skjuler den og
+// tager aldrig imod den igen for det afsnit (api/video.php).
+export async function rejectVideo(deviceId: string, feedId: number, episodeId: number): Promise<void> {
+  await apiPost({ deviceId, feedId, episodeId }, { action: 'video.reject' })
 }
 
 // Bulk: markér mange afsnit hørt/uhørt på én gang. Frontenden bruger den ikke lige nu —

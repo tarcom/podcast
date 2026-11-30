@@ -49,6 +49,68 @@ er lette at snuble over.
 - Deploy = FTP only (`.ftp-credentials`, delt med de andre aogj.com-projekter). Kør
   `?action=migrate` én gang efter første deploy for at oprette tabeller.
 
+## 2026-11-30: Vodcasts — se eller hør (YouTube-udgaven af afsnittene)
+
+Mange af favoritterne udgiver også afsnittene som video på YouTube. Findes videoen, står der
+**▶ Video** i køen, **Se video** i afsnittets pop-up og i den store afspiller, og videoen spiller i
+YouTubes egen afspiller **inde i appen** (`web/src/Video.tsx`, IFrame API). Allans valg: i appen,
+ikke YouTube-app'en og ikke tv'et.
+
+- **HTPC finder videoerne:** `scraper/vodcast.py` (cron `10,40 * * * *` via `run_vodcast.sh`, log
+  `scraper/vodcast.log`, `flock`; yt-dlp fra samme `.venv`, som `run_drtv.sh` opdaterer). Feedsene
+  linker næsten aldrig til videoen, så hver podcast får en **kanal**: først de kanaler, andre
+  podcasts har (B.T. Valgkamp = B.T. ligesom Borgerlig Tabloid), så `ytsearch` på podcastens navn +
+  det nyeste afsnit, så de kendte igen. **`scraper/vodcast_kanaler.json` (i git) låser kanalen** (eller
+  `"ingen"`) — de fundne pr. 30/11 står der. Fundne kanaler og afviste videoer ligger i
+  `scraper/vodcast.json` (gitignoreret). Uden kanal søges der igen efter et døgn (YouTubes søgning
+  svarer en sjælden gang tomt).
+- **Parringen:** kanalens 60 nyeste videoer (`--flat-playlist` med
+  `youtubetab:approximate_date`) mod afsnit fra de sidste 21 dage uden video: titlen (andelen af
+  afsnittets ord i videoens titel; et fælles afsnitsnummer tæller), længden (3 min. eller 12 %, eller
+  30 % ved næsten samme titel) og datoen (4 døgn eller 30 % af videoens alder, fordi datoen er en
+  cirka-dato). Grådigt, så én video aldrig bliver to afsnit. **Finder listen ikke et afsnit, søges
+  det op for sig** (højst to gange, tidligst 3 timer efter udgivelsen og igen et døgn senere): Real
+  Vision (Macro Mondays) lægger så meget op, at 60 videoer ikke rækker en uge tilbage. En video lagt
+  op af to kanaler sammen har ingen kanal i søgeresultatet; den slås op for sig (`video_kanal`).
+- **Serveren:** `api/video.php`, tabellen `podcast_videos` (feed_id, episode_id, video_id,
+  duration_sec, title, afvist). `video.ingest` (POST, ingest-nøglen fra `torrent.ingest`) svarer med
+  `added` (episode-id'er) og `afviste`. `episodes.newest` og `episodes.feed` sender `video_id`,
+  `video_duration_sec` og `state_duration_sec` med. **"Er det den forkerte video?"** i appen kalder
+  `video.reject`: videoen skjules for afsnittet på **alle enheder** og tages aldrig imod igen
+  (vodcast.py husker den). Tryk den derfor aldrig til ende i en test.
+- **Lyd og video deler plads og "hørt"** (`podcast_episode_state`). "Se video" stopper lyden og
+  starter, hvor man slap; **🎧 Lyt i stedet** fortsætter som lyd fra samme sted; ✕ og tilbage-knappen
+  gemmer pladsen (står samme afsnit i lydafspilleren, flyttes den dertil); set færdig = hørt, og
+  lydafspilleren med samme afsnit lukkes. Telefonen på tværs (`max-height: 540px`): kun videoen, ✕ i
+  hjørnet.
+- **TO TIDSLINJER — det vigtigste:** lydfilen har ofte reklamer sat ind, som videoen ikke har (Store
+  Penge 26/11: lydfilen 1961 sek., feedet siger 1867, videoen 1868). **Pladsen gemmes altid i lydens
+  tid**, og `Video.tsx` regner forholdsmæssigt om efter de to længder (`tilVideo`/`tilLyd`), så
+  starten og slutningen altid passer. Lydens længde er afspillerens egen (`el.duration`), ellers
+  `state_duration_sec` (længden, da pladsen blev gemt), ellers feedets. Uden omregningen startede en
+  video "fra 32:20" i en 31 minutter lang video, og **YouTube ignorerer et `start` efter videoens
+  slutning og begynder forfra**. Derfor sættes `start` kun, når videoens længde er kendt; ellers spoles
+  der, så snart YouTube kender den (`retStart`, i onReady eller ved første afspilning).
+- **Android 3.4** (`podcast-android`): YouTubes knap til fuld skærm virker (WebChromeClient) og slås
+  derfor kun til fra 3.4 (`kanFuldskaerm`, ellers `fs=0`); `AndroidHost.holdSkaerm` holder skærmen
+  tændt, mens videoen spiller. I en browser bruges Screen Wake Lock.
+- **Deploy af API'et — rækkefølgen:** køen joiner `podcast_videos`, så tabellen skal findes, før
+  `podcast_store.php` lægges op: `video.php`, `index.php`, `?action=migrate`, så `podcast_store.php`
+  (gjort sådan 30/11). **one.coms opcache er forskellig fra PHP-proces til PHP-proces** i et minuts
+  tid efter en upload: ét svar har det nye felt, det næste ikke.
+- **Hvad der har video pr. 30/11** (30 afsnit fra første kørsel): All-In, B.T. Valgkamp, Borgerlig
+  Tabloid, Investeringspodcasten, Macro Mondays, Steno & Rosenvold, Store Penge, Thorborgs Dagbog
+  og Adfærd (låst; ingen nye afsnit i vinduet). Bagstivs kanal har ikke lagt noget op i et år
+  (`"ingen"`). Store Penges "video" er coveret med undertekster — det er det, Ekstra Bladet udgiver.
+- **Test:** `scraper/.venv/bin/python test/test_vodcast.py` på HTPC (22 tjek mod engangsbasen
+  `podcast_toer` med en lokal `php -S` og det rigtige YouTube; `PODCAST_API` og `VODCAST_STATE`
+  peger tick/vodcast andre steder hen). `python test/test_video_web.py` på BOOK6 mod testproxyen (27
+  tjek: kø, pop-up, afspil, gem plads, lyt i stedet, se fra afspilleren, omregning, på tværs, ✕,
+  tilbage-knappen, set færdig); **`PORT=8573 UDEN=video_duration_sec`** mod en testproxy startet med
+  samme to variabler afprøver vejen uden kendt videolængde (`UDEN` fjerner felter fra API'ets svar).
+  YouTube tager ikke imod spole-kommandoer udefra (postMessage), så "set færdig" testes ved at spole
+  lyden til de sidste 20 sek. og trykke "Se video". `test_web.py` 27/27 uændret.
+
 ## 2026-11-24 (aften): Android-app'en spiller selv lyden (3.3)
 
 Et opkald på gåturen 24/11 satte lyden på pause, og bagefter kom den først igen, da app'en blev

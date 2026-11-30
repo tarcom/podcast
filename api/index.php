@@ -12,6 +12,7 @@ require __DIR__ . '/drtv.php';
 require __DIR__ . '/viaplay.php';
 require __DIR__ . '/drpodcast.php';
 require __DIR__ . '/torrents.php';
+require __DIR__ . '/video.php';
 require __DIR__ . '/logg.php';
 
 $action = $_GET['action'] ?? 'health';
@@ -86,6 +87,7 @@ try {
                 }
             }
             torrent_tables($pdo);
+            video_tables($pdo);
             logg_tables($pdo);
             json_response(['status' => true, 'message' => 'migrated', 'columnsAdded' => $added]);
 
@@ -591,6 +593,19 @@ try {
                 json_response(['status' => false, 'error' => 'Method not allowed'], 405);
             }
             torrent_ingest($config, $body);
+
+        // --- Vodcasts: YouTube-udgaven af et afsnit (se video.php) ---
+        case 'video.ingest':
+            if ($method !== 'POST') {
+                json_response(['status' => false, 'error' => 'Method not allowed'], 405);
+            }
+            video_ingest($config, $body);
+
+        case 'video.reject':
+            if ($method !== 'POST') {
+                json_response(['status' => false, 'error' => 'Method not allowed'], 405);
+            }
+            video_reject($config, $body);
 
         // Ryd dubletter i afsnits-cachen (samme lyd-URL under to id'er) — se
         // podcast_dedupe_episodes(). Kaldes af HTPC-cron'en med samme nøgle som torrent.ingest.

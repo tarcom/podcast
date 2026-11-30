@@ -11,6 +11,7 @@ import {
   listTorrents,
   newestEpisodes,
   refreshFeeds,
+  rejectVideo,
   removeFavorite,
   resolveUrl,
   saveTorrentStars,
@@ -72,6 +73,7 @@ import { FuldSpiller, MiniSpiller } from './Spiller'
 import { FjernSpiller, FjernTid, MaalVaelger } from './Fjern'
 import { fmtClock } from './lib/format'
 import Stuen from './Stuen'
+import { VideoSpiller } from './Video'
 import Lyd from './Lyd'
 import {
   IkonCast,
@@ -85,6 +87,7 @@ import {
   IkonTelefon,
   IkonTv,
   IkonUdforsk,
+  IkonVideo,
 } from './ikoner'
 
 type Tab = 'explore' | 'favorites' | 'queue' | 'downloads' | 'stuen' | 'lyd'
@@ -465,6 +468,9 @@ export default function App() {
   const [dur, setDur] = useState(() => RESTORED?.dur || RESTORED?.ep.durationSec || 0) // total varighed i sekunder
   const [seeking, setSeeking] = useState(false) // brugeren trækker i slideren
   const [sheetOpen, setSheetOpen] = useState(false) // afspilleren i fuld størrelse
+  // YouTube-udgaven af et afsnit, der vises lige nu (Video.tsx): hvor den startede og lydens længde
+  // (sek., lydens tidslinje — videoen regner selv om til sin egen, se Video.tsx)
+  const [vodcast, setVodcast] = useState<{ ep: EpisodeRow; start: number; lydDur: number } | null>(null)
   const [rate, setRate] = useState(() => loadPref<number>('rate', 1, (v) => typeof v === 'number' && v >= 0.5 && v <= 3))
   const rateRef = useRef(rate)
   const [sleepUntil, setSleepUntil] = useState<number | null>(null) // sove-timer (ms), null = fra
@@ -1617,6 +1623,92 @@ export default function App() {
     syncPositionState()
   }, [syncPositionState])
 
+  // ---------- video: YouTube-udgaven af et afsnit (vodcasts, Video.tsx) ----------
+  // Lyd og video deler én plads og ét "hørt" (podcast_episode_state), så man kan skifte frem og
+  // tilbage. "Se video" stopper lyden; er det samme afsnit, starter videoen fra lydens sekund.
+  // Pladsen gemmes altid i LYDENS tidslinje; Video.tsx regner om til videoens, fordi lydfilen
+  // ofte har reklamer sat ind (Store Penge: 1961 sek. lyd mod 1865 sek. video).
+  const openVideo = useCallback((fra: EpisodeRow) => {
+    // Afsnittet i afspilleren kan være gemt fra før videoen blev fundet: køen ved mere.
+    const q = queue.find((e) => e.episodeId === fra.episodeId)
+    const ep = { ...fra, videoId: fra.videoId || q?.videoId, videoDurationSec: fra.videoDurationSec || q?.videoDurationSec }
+    if (!ep.videoId) return
+    const el = audioRef.current
+    const cur = currentRef.current
+    const live = !!cur && cur.episodeId === ep.episodeId && !!el && el.readyState > 0
+    if (cur && el && el.getAttribute('src')) {
+      if (!el.paused) {
+        logg('pause', { kilde: 'video', ...lydInfo(el, cur) })
+        wantPlay.current = false
+        el.pause()
+        setPlaying(false)
+      }
+      savePositionNow()
+    }
+    const pos = ep.positionSec || 0
+    const lydDur = live && el!.duration > 0 && isFinite(el!.duration) ? el!.duration : ep.savedDurationSec || ep.durationSec || 0
+    const start = live ? el!.currentTime : isInProgress(pos, lydDur, !!ep.playedAt) ? pos : 0
+    setOpenEpisode(null)
+    setSheetOpen(false)
+    setVodcast({ ep, start, lydDur })
+  }, [savePositionNow, queue])
+
+  // Videoens plads, mens den spiller (ca. hvert 8. sek.) — gemmes som afsnittets plads.
+  const videoFremdrift = useCallback((ep: EpisodeRow, pos: number, dur: number) => {
+    const secs = Math.floor(pos)
+    if (currentRef.current?.episodeId === ep.episodeId) localAt.current = Date.now()
+    persistState({ episodeId: ep.episodeId, feedId: ep.feedId, positionSec: secs, durationSec: Math.floor(dur || ep.durationSec || 0) })
+      .catch(() => {})
+    const patch = (list: EpisodeRow[]) => list.map((e) => (e.episodeId === ep.episodeId ? { ...e, positionSec: secs } : e))
+    setQueue(patch)
+    setDetailEpisodes(patch)
+  }, [persistState])
+
+  // Videoen lukkes: står samme afsnit i lydafspilleren, flyttes den til videoens sekund.
+  const lukVideo = useCallback((ep: EpisodeRow, pos: number, dur: number) => {
+    videoFremdrift(ep, pos, dur)
+    const el = audioRef.current
+    const cur = currentRef.current
+    if (el && cur && cur.episodeId === ep.episodeId) {
+      localAt.current = Date.now()
+      lastSaved.current = Date.now()
+      sidstePos.current = pos
+      el.currentTime = pos
+      setCurTime(pos)
+      const opd = { ...cur, positionSec: Math.floor(pos) }
+      currentRef.current = opd
+      setCurrent(opd)
+      saveNowPlaying(opd, pos, el.duration && isFinite(el.duration) ? el.duration : cur.durationSec)
+    }
+    setVodcast(null)
+  }, [videoFremdrift])
+
+  // "🎧 Lyt i stedet": luk videoen og lyt videre fra samme sekund.
+  const lytVideo = useCallback((ep: EpisodeRow, pos: number, dur: number) => {
+    lukVideo(ep, pos, dur)
+    if (currentRef.current?.episodeId === ep.episodeId && audioRef.current?.getAttribute('src')) resume('video')
+    else playEpisode({ ...ep, positionSec: Math.floor(pos) })
+  }, [lukVideo, resume, playEpisode])
+
+  // Set færdig: hørt, ligesom når lyden spiller færdig. Står den i lydafspilleren, lukkes den.
+  const videoSlut = useCallback((ep: EpisodeRow) => {
+    setVodcast(null)
+    if (currentRef.current?.episodeId === ep.episodeId) closePlayer(false)
+    markHeard(ep, true).catch(() => {})
+  }, [closePlayer, markHeard])
+
+  // "Er det den forkerte video?": serveren skjuler den og tager aldrig imod den igen for afsnittet.
+  const forkertVideo = useCallback(async (ep: EpisodeRow) => {
+    await rejectVideo(deviceId, ep.feedId, ep.episodeId)
+    logg('video:forkert', { ep: ep.episodeId, video: ep.videoId })
+    const patch = (list: EpisodeRow[]) => list.map((e) => (e.episodeId === ep.episodeId ? { ...e, videoId: undefined } : e))
+    setQueue(patch)
+    setDetailEpisodes(patch)
+    setCurrent((c) => (c && c.episodeId === ep.episodeId ? { ...c, videoId: undefined } : c))
+    setVodcast(null)
+    showToast('Videoen er fjernet fra afsnittet')
+  }, [deviceId, showToast])
+
   // Media Session: metadata + betjening på låseskærm, i notifikationen og på bilens skærm.
   //
   // BILEN (2026-08-22): Tesla — og biler generelt — sender kun ét sæt kommandoer over Bluetooth
@@ -2046,6 +2138,8 @@ export default function App() {
   // Er stuen til at nå (eller har vi ikke spurgt endnu)? Så vises "På tv'et"-knapperne.
   const tvUsable = online && tvReach !== 'ude'
   const tvKnapForPodcast = tvUsable && (tvReach === 'ok' || loadPref('stuenBrugt', false))
+  // Afsnittet i afspilleren kan være genskabt fra før HTPC fandt videoen — så står den i køen.
+  const curVideoId = current ? current.videoId || queue.find((e) => e.episodeId === current.episodeId)?.videoId : undefined
 
   // ---------- Udforsk-blokke ----------
   // Bygges her, fordi rækkefølgen skifter: uden søgning står hitlisten øverst (den er
@@ -2567,6 +2661,11 @@ export default function App() {
             {openEpisode.audioUrl && playErrorId !== openEpisode.episodeId ? (
               <div className="ep-actions">
                 <button className="primary" onClick={() => { playEpisode(openEpisode); setOpenEpisode(null) }}>▶ Afspil</button>
+                {openEpisode.videoId && (
+                  <button className="ghost video" onClick={() => openVideo(openEpisode)} title="Se YouTube-udgaven af afsnittet her i appen — fra der, hvor du slap">
+                    <IkonVideo size={16} /> Se video
+                  </button>
+                )}
                 {tvKnapForPodcast && (
                   <button className="ghost tv" onClick={() => openMaal(openEpisode)} title="Spil afsnittet på tv'et eller en højttaler">
                     <IkonCast size={16} /> Afspil på …
@@ -2731,10 +2830,27 @@ export default function App() {
           sleepLeft={sleepLeft}
           onSleep={cycleSleep}
           onCast={tvKnapForPodcast ? () => openMaal({ ...current, positionSec: curTime }) : undefined}
+          onVideo={curVideoId ? () => openVideo({ ...current, videoId: curVideoId }) : undefined}
           onInfo={() => { setSheetOpen(false); showEpisode(current) }}
           meta={[current.podcastTitle, fmtDate(current.publishedAt), current.durationSec ? fmtDur(current.durationSec) : '']
             .filter(Boolean)
             .join(' · ')}
+        />
+      )}
+
+      {vodcast && (
+        <VideoSpiller
+          key={vodcast.ep.episodeId}
+          ep={vodcast.ep}
+          start={vodcast.start}
+          lydDur={vodcast.lydDur}
+          rate={rate}
+          meta={[vodcast.ep.podcastTitle, fmtDate(vodcast.ep.publishedAt)].filter(Boolean).join(' · ')}
+          onFremdrift={(pos, dur) => videoFremdrift(vodcast.ep, pos, dur)}
+          onLuk={(pos, dur) => lukVideo(vodcast.ep, pos, dur)}
+          onSlut={() => videoSlut(vodcast.ep)}
+          onLyt={(pos, dur) => lytVideo(vodcast.ep, pos, dur)}
+          onForkert={() => forkertVideo(vodcast.ep)}
         />
       )}
 
@@ -3062,6 +3178,7 @@ function EpisodeItem({
             </em>
           )}
           {started && <em className="cont-chip" title="Du er i gang med dette afsnit">▶ Fortsætter</em>}
+          {ep.videoId && !torrent && <em className="vid-chip" title="Findes også som video — tryk på afsnittet og vælg Se video">▶ Video</em>}
           {chartRank && (
             <em className="hot" title={`Nr. ${chartRank} på Apples trending-afsnit i Danmark lige nu`}>
               🔥 #{chartRank} i DK

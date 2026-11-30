@@ -49,6 +49,13 @@ export const IkonTv = ({ size = 22, className }: P) =>
     <path d="M8 21h8M12 17v4" />
   </>)
 
+// Video: et filmkamera (YouTube-udgaven af et afsnit, Video.tsx)
+export const IkonVideo = ({ size = 22, className }: P) =>
+  svg(size, className, <>
+    <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+    <path d="M15.5 10.5l5-3v9l-5-3z" />
+  </>)
+
 export const IkonPlay = ({ size = 22, className }: P) =>
   svg(size, className, <path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z" />, true)
 

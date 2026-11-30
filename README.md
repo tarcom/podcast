@@ -19,6 +19,10 @@ mod Podcast Index.
 - **Offline download** — ⬇ pr. afsnit, eller "Hent 5/10/20" øverst i køen før en tur. Hentede
   afsnit ligger under fanen **Hentet** og kan afspilles og spoles helt uden dækning; app'en kan
   også åbnes offline, og hørt/position gemmes lokalt og sendes når forbindelsen er tilbage.
+- **Se eller hør (vodcasts):** findes et afsnit også som video på YouTube, står der "▶ Video" i
+  køen og "Se video" i afsnittet og afspilleren. Videoen spiller i appen og deler plads og "hørt"
+  med lyden, så man kan skifte frem og tilbage. HTPC finder videoerne (`scraper/vodcast.py`); se
+  CLAUDE.md.
 - **DR / Podimo m.fl.:** offentlige feeds afspilles/vises normalt. Afsnit uden afspillelig lydfil
   (paywall/app-only) får et "åbn hos udbyder"-link i stedet for en afspil-knap.
 
@@ -31,6 +35,7 @@ mod Podcast Index.
   - `podcast_favorites` — hvilke feeds du følger (+ `last_fetched` der styrer refresh)
   - `podcast_episodes` — cache af afsnit pr. feed (globalt; muliggør "hvad er nyt" + sortering)
   - `podcast_episode_state` — pr-device hørt/afspilningsposition (grå-markering + genoptag)
+  - `podcast_videos` — YouTube-udgaven af et afsnit (video-id, længde, afvist), fra HTPC
 - **Ingen cron nødvendig.** "Opdatér ved åbning": når du henter køen, refresher backenden de
   favoritter hvis afsnit er ældre end 30 min (kappet til 8 pr. kald). Da det kun er dig med få
   favoritter er det billigt. (one.com har planlagte opgaver hvis vi senere vil holde cachen varm.)
@@ -39,7 +44,8 @@ mod Podcast Index.
 
 `health` · `migrate` (opret tabeller, idempotent) · `discover` · `search` · `podcast` ·
 `resolveUrl` (RSS-URL → feed) · `favorites.list/add/remove` · `episodes.feed` (ét show) ·
-`episodes.newest` (kø: nyeste uhørte på tværs af favoritter) · `state.set` (hørt + position).
+`episodes.newest` (kø: nyeste uhørte på tværs af favoritter) · `state.set` (hørt + position) ·
+`video.ingest` (HTPC afleverer YouTube-udgaver, ingest-nøglen) · `video.reject` ("Forkert video?").
 
 ## Udvikling
 

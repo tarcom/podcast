@@ -17,6 +17,7 @@ Kun standardbiblioteket. Skriver kun til loggen når der skete noget, eller noge
 """
 import hashlib
 import json
+import os
 import re
 import time
 import urllib.error
@@ -25,7 +26,8 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-API = "https://aogj.com/podcast/api/index.php"
+# PODCAST_API: test/test_vodcast.py peger den på en lokal kopi af API'et mod engangsbasen.
+API = os.environ.get("PODCAST_API", "https://aogj.com/podcast/api/index.php")
 DEV = "allan-main"
 UA = "AllDKPodcasts/1.0"  # simply/one.com's WAF afviser urllib's egen user-agent
 QBT = "http://localhost:8080/api/v2/torrents/info?filter=completed"  # WebUI\LocalHostAuth=false

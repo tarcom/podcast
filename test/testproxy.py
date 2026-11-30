@@ -14,6 +14,9 @@ import urllib.request
 DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'dist')
 API = 'https://aogj.com/podcast/api/index.php'
 TEST_DEV = os.environ.get('TEST_DEV', 'claude-test')
+# UDEN=felt1,felt2: fjern de felter fra API'ets svar — fx video_duration_sec, så Video.tsx' vej
+# uden kendt videolængde kan afprøves (test_video_web.py med UDEN sat).
+UDEN = [f for f in os.environ.get('UDEN', '').split(',') if f]
 PORT = int(os.environ.get('PORT', '8572'))
 
 
@@ -49,6 +52,8 @@ class H(http.server.SimpleHTTPRequestHandler):
                 data, status = r.read(), r.status
         except urllib.error.HTTPError as e:
             data, status = e.read(), e.code
+        if UDEN:
+            data = re.sub(rb',?"(?:' + '|'.join(re.escape(f) for f in UDEN).encode() + rb')":(?:null|-?\d+(?:\.\d+)?|"[^"]*")', b'', data)
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
