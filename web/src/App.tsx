@@ -266,6 +266,17 @@ function isTvEpisode(ep: EpisodeRow): boolean {
   const u = ep.linkUrl || ''
   return u.includes('/drtv/') || VIAPLAY_URL.test(u)
 }
+// Et afsnit, hvis fil er en video (en videopodcast). Kun det tilbydes på tv'et i stuen under
+// "Afspil på …": et lydafsnit hører til Hele huset eller en højttaler (Allan 2/12 2026).
+// YouTube-udgaven (videoId) tæller ikke: tv'et får afsnittets egen fil.
+function harVideofil(ep: EpisodeRow): boolean {
+  if (isTvEpisode(ep)) return true
+  try {
+    return /\.(mp4|m4v|mov|webm|mkv)$/i.test(new URL(ep.audioUrl || '').pathname)
+  } catch {
+    return false
+  }
+}
 function sourceOf(ep: EpisodeRow): string {
   // Kun DR's egen: Viaplay falder igennem til SOURCE_NAMES nedenfor og bliver til "Viaplay".
   if ((ep.linkUrl || '').includes('/drtv/')) return 'DR TV'
@@ -2842,12 +2853,8 @@ export default function App() {
         <MaalVaelger
           titel={maalFor.title}
           maal={maalListe}
+          video={harVideofil(maalFor)}
           henter={maalHenter}
-          onTelefon={() => {
-            const ep = maalFor
-            setMaalFor(null)
-            if (currentRef.current?.episodeId !== ep.episodeId) playEpisode(ep)
-          }}
           onVaelg={(m) => playRemote(maalFor, m)}
           onLuk={() => setMaalFor(null)}
         />

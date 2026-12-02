@@ -1,8 +1,9 @@
-// "Afspil på …" (2026-11-17): vælgeren, hvor et afsnit skal spilles — telefonen, tv'et i stuen
+// "Afspil på …" (2026-11-17): vælgeren, hvor et afsnit skal spilles — Hele huset, tv'et i stuen
 // eller en Google Home-højttaler — og styringen af det, når det spiller et andet sted end på
-// telefonen. Tv'et og højttalerne styres af tv-helper på HTPC (projektet `tv`), så det virker
+// telefonen. Telefonen er ikke med i listen (den orange Afspil-knap er telefonen), og tv'et kun,
+// når afsnittet er en video (Allan 2/12 2026: et lydafsnit på tv'et giver ingen mening). Tv'et og højttalerne styres af tv-helper på HTPC (projektet `tv`), så det virker
 // kun hjemme. Kun visning: tilstanden ligger i App.tsx.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { IkonCast, IkonFrem, IkonHoejttaler, IkonLuk, IkonNed, IkonPause, IkonPlay, IkonStop, IkonTelefon, IkonTilbage, IkonTv } from './ikoner'
 import { fmtClock } from './lib/format'
 import type { TvFjern, TvMaal } from './lib/tv'
@@ -10,18 +11,19 @@ import type { TvFjern, TvMaal } from './lib/tv'
 export function MaalVaelger({
   titel,
   maal,
+  video,
   henter,
-  onTelefon,
   onVaelg,
   onLuk,
 }: {
   titel: string
   maal: TvMaal[]
+  video: boolean // afsnittet er en video: så er tv'et i stuen med
   henter: boolean
-  onTelefon: () => void
   onVaelg: (m: TvMaal) => void
   onLuk: () => void
 }) {
+  const steder = maal.filter((m) => video || m.type !== 'tv')
   return (
     <div className="maal-bag" onClick={onLuk}>
       <div className="maal" role="dialog" aria-label="Afspil på" onClick={(e) => e.stopPropagation()}>
@@ -35,16 +37,7 @@ export function MaalVaelger({
           </button>
         </div>
         <ul className="maal-liste">
-          <li>
-            <button onClick={onTelefon}>
-              <IkonTelefon size={22} />
-              <span>
-                <b>Telefonen</b>
-                <small>her på enheden</small>
-              </span>
-            </button>
-          </li>
-          {maal.map((m) => (
+          {steder.map((m) => (
             <li key={m.id}>
               <button onClick={() => onVaelg(m)}>
                 {m.type === 'tv' ? <IkonTv size={22} /> : <IkonHoejttaler size={22} />}
@@ -57,6 +50,7 @@ export function MaalVaelger({
           ))}
         </ul>
         {henter && <p className="maal-note">Leder efter højttalere …</p>}
+        {!henter && !steder.length && <p className="maal-note">Fandt ingen højttalere lige nu.</p>}
         <p className="maal-note">Tv’et og højttalerne nås kun hjemme på wifi’en.</p>
       </div>
     </div>
@@ -107,10 +101,15 @@ export function FjernSpiller({
   const tid = useLiveTid(status, statusAt)
   const total = status?.laengde || 0
   const [traek, setTraek] = useState<number | null>(null) // mens man trækker i linjen
+  // Android sender både touchend og et efterlignet mouseup, når fingeren slipper: kun det første
+  // spoler (ellers genstartede Hele huset afspilningen to gange, 2/12 2026)
+  const trukket = useRef(false)
   const vist = traek ?? tid
   const spiller = !!status?.spiller
   const slip = (v: number) => {
     setTraek(null)
+    if (!trukket.current) return
+    trukket.current = false
     if (total > 0) onKontrol('spol_til', { procent: (v / total) * 100 })
   }
   const lyd = status?.lydstyrke
@@ -143,7 +142,10 @@ export function FjernSpiller({
             step={1}
             value={Math.min(vist, total || 0)}
             disabled={!spiller || !total}
-            onChange={(e) => setTraek(Number(e.target.value))}
+            onChange={(e) => {
+              trukket.current = true
+              setTraek(Number(e.target.value))
+            }}
             onMouseUp={(e) => slip(Number((e.target as HTMLInputElement).value))}
             onTouchEnd={(e) => slip(Number((e.target as HTMLInputElement).value))}
             onKeyUp={(e) => slip(Number((e.target as HTMLInputElement).value))}

@@ -49,6 +49,25 @@ er lette at snuble over.
 - Deploy = FTP only (`.ftp-credentials`, delt med de andre aogj.com-projekter). Kør
   `?action=migrate` én gang efter første deploy for at oprette tabeller.
 
+## 2026-12-02 (eftermiddag): "Afspil på …", Hele huset og Store Penge
+
+- **"Afspil på …" viser ikke længere Telefonen** (den orange Afspil-knap er telefonen), og
+  **Tv'et i stuen kun for et afsnit, der er en video** (`harVideofil` i `App.tsx`: DR TV/Viaplay
+  eller en fil, der ender på .mp4/.m4v/.mov/.webm/.mkv). Et lydafsnit hører til Hele huset eller
+  en højttaler. YouTube-udgaven tæller ikke, for tv'et får afsnittets egen fil. Køkkenets Home
+  Mini og Leas værelse er skjult i `tv-helper` (`CAST_SKJULT`). Test: `test/test_maal.py` (6
+  tjek, åbner kun listen).
+- **Hele huset spiller nu alle afsnit:** Music Assistant henter dem gennem tv-helpers `/lyd/…`
+  (som Kodi), fordi Buzzsprout (Thornborgs dagbog) svarede 403 til MA's ffmpeg. Et afsnit
+  erstatter MA's kø; før blev det lagt foran playlisten, som spillede videre, når afsnittet var
+  slut (Store Penge fra 1942 s af 1979 s: 36 sekunder, så musik). Spol virker (afprøvet: 30 %
+  og tilbage til 0 på Thornborg og Store Penge, tiden tæller videre).
+- **Skyderen i styringen spoler kun én gang**, når den slippes: Android sender både touchend og
+  et efterlignet mouseup, og Hele huset genstartede afspilningen ved hvert spol.
+- **Store Penge har ingen video** (`5046712: "ingen"` i `scraper/vodcast_kanaler.json`): deres
+  YouTube-videoer viser kun et stillbillede. De 7 videoer, der var parret, er afvist med
+  `video.reject`.
+
 ## 2026-12-02: fanen Lyd er Hele huset og spaen
 
 - **Fanen Lyd viser det samme som panelet i `sonos-tray` på BOOK6** (Allans ønske): kortet
