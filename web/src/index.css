@@ -359,6 +359,36 @@ button:disabled { opacity: 0.55; cursor: default; }
 .lyd-noimg.spa { color: var(--terracotta); background: rgba(208, 95, 45, 0.12); }
 .lyd-kort.spa .lyd-chips .qchip.on { background: var(--terracotta); border-color: var(--terracotta); color: #fff; }
 .lyd-label.midt { text-align: center; margin: 12px 0 0; }
+/* Hele huset (2026-12-02): rummene som i panelet i sonos-tray på BOOK6 */
+.lyd-lille.usynlig { visibility: hidden; }
+.hus-rum { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+/* rummene og balancen har samme kolonner, så skyderne står under hinanden */
+.hus-raekke { display: grid; grid-template-columns: 30px minmax(0, 1fr) 32px minmax(80px, 30%) 42px; align-items: center; gap: 6px; min-height: 46px; }
+.hus-med { width: 26px; height: 26px; border-radius: 7px; border: 2px solid var(--moss); background: none; color: var(--on-accent);
+  font-weight: 900; font-size: 15px; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.hus-med.on { background: var(--moss); }
+.hus-navn { min-width: 0; display: flex; flex-direction: column; }
+.hus-navn b { font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hus-navn span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 15px; }
+.hus-mute { width: 32px; height: 36px; border: none; background: none; color: var(--ink); border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.hus-mute.on { color: var(--terracotta); }
+.hus-mute:active { background: var(--surface-3); }
+.hus-skyder { width: 100%; accent-color: var(--moss); margin: 0; }
+.hus-tal { text-align: right; font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.hus-raekke.slukket .hus-navn b, .hus-raekke.slukket .hus-tal { color: var(--muted); }
+.hus-raekke.slukket .hus-med { border-color: var(--line); }
+/* balancen hører til stuen: lav og flad, tæt under rækken og med luft til næste rum */
+.hus-balance { display: grid; grid-template-columns: 30px minmax(0, 1fr) 32px minmax(80px, 30%) 42px; align-items: center; gap: 6px;
+  margin: -8px 0 10px; font-size: 12px; color: var(--muted); }
+.hus-balance span { grid-column: 2 / 4; }
+.hus-balance input { grid-column: 4; width: 100%; margin: 0; height: 18px; -webkit-appearance: none; appearance: none; cursor: pointer;
+  background: linear-gradient(var(--muted), var(--muted)) center / 2px 10px no-repeat,
+              linear-gradient(var(--line), var(--line)) center / 100% 3px no-repeat; }
+.hus-balance input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--moss); border: 2px solid var(--surface-2); }
+.hus-balance input::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--moss); border: 2px solid var(--surface-2); }
+.hus-balance button { grid-column: 5; justify-self: end; white-space: nowrap; border: none; background: none; color: var(--muted);
+  font-size: 11px; padding: 0; cursor: pointer; }
 /* Favoritnavnene kan være lange ("Best Spinning Music 2026 ♫ Electronic …") */
 .lyd-chips .qchip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

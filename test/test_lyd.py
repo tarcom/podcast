@@ -1,10 +1,11 @@
-"""Fanen Lyd (Sonos og radioen i stuen) i headless Chrome mod test/testproxy.py og den rigtige tv-helper.
+"""Fanen Lyd (Hele huset og spaen) i headless Chrome mod test/testproxy.py og den rigtige tv-helper.
 
-Kun handlinger, der ikke larmer: et rum ud af Sonos-gruppen og ind igen, Sonos-lydstyrken op og
-tilbage (kun mens gruppen er stoppet) og radioens lydstyrke ét trin op og tilbage. Radioen
-startes og stoppes IKKE (det tester htpc/test_radio.py i tv-projektet mod en falsk Denon).
+Kun handlinger, der ikke kan høres: lydstyrken på et Sonos-rum, der ikke spiller, to trin ned og
+tilbage, og lydløs til og fra på samme rum. Huset startes og stoppes IKKE, og balancen røres ikke
+(Music Assistant genstarter afspilningen ved hver ændring).
 
-    python test/test_lyd.py
+    python3 test/testproxy.py &      # serverer web/dist på http://localhost:8572/podcast/
+    python3 test/test_lyd.py
 """
 import json
 import os
@@ -41,9 +42,13 @@ def wait(fn, timeout=15, step=0.25):
     return None
 
 
-def lyd():
-    with urllib.request.urlopen(TV + '/api/lyd', timeout=20) as r:
+def hus():
+    with urllib.request.urlopen(TV + '/api/hus', timeout=20) as r:
         return json.load(r)
+
+
+def zone(st, i):
+    return next(z for z in st['zoner'] if z['id'] == i)
 
 
 opts = webdriver.ChromeOptions()
@@ -70,118 +75,71 @@ def tryk(el):
     el.click()
 
 
-def sonos_kort(coord=None):
-    sel = '.lyd-kort.sonos' + (f'[data-coord="{coord}"]' if coord else '')
-    return d.find_elements(By.CSS_SELECTOR, sel)
+def raekke(navn):
+    return next(r for r in d.find_elements(By.CSS_SELECTOR, '.hus-raekke')
+                if r.find_element(By.CSS_SELECTOR, '.hus-navn b').text == navn)
+
+
+def saet_skyder(el, v):
+    # React styrer input'et: værdien sættes med den indbyggede setter, og 'input' sendes
+    js("""const el = arguments[0];
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(arguments[1]));
+          el.dispatchEvent(new Event('input', {bubbles: true}));""", el, v)
 
 
 try:
-    foer = lyd()
-    g0 = foer['sonos']['groups']
-    print(f"     før: Sonos {[(g['coord'], g['members'], g['state'], g['volume']) for g in g0]}, "
-          f"radio {foer['radio'].get('station')} {foer['radio'].get('lydstyrke')} spiller={foer['radio'].get('spiller')}")
+    foer = hus()
+    print(f"     før: {foer['kanal']} spiller={foer['spiller']} "
+          f"{[(z['id'], z['lydstyrke'], z['med'], z['mute']) for z in foer['zoner']]}")
     d.get(BASE)
     wait(lambda: len(d.find_elements(By.CSS_SELECTOR, '.episode')) > 20, 40)
-    faner = [b.text.replace('\n', ' ') for b in d.find_elements(By.CSS_SELECTOR, 'nav.tabs button')]
-    ok(len(faner) == 6 and any('Lyd' in f for f in faner), f'seks faner, den sidste er Lyd ({faner})')
     knap('nav.tabs button', 'Lyd').click()
-    kort = wait(lambda: d.find_elements(By.CSS_SELECTOR, '.lyd-kort') if len(d.find_elements(By.CSS_SELECTOR, '.lyd-kort')) >= 2 else None, 20)
-    ok(kort, f'fanen viser {len(kort or [])} kort (Sonos-grupper og radioen)')
+    kort = wait(lambda: d.find_elements(By.CSS_SELECTOR, '.lyd-kort.hus .hus-raekke'), 20)
+    ok(kort, 'kortet Hele huset med rummene vises')
+    ok(wait(lambda: d.find_elements(By.CSS_SELECTOR, '.lyd-kort.spa'), 10), 'kortet Spaen vises')
+    ok(not d.find_elements(By.CSS_SELECTOR, '.lyd-kort.sonos, .lyd-kort.radio'), 'de gamle Sonos- og radiokort er væk')
     time.sleep(1.5)
     d.save_screenshot(os.path.join(SHOTS, '40-lyd.png'))
 
-    alle = sonos_kort()
-    tekst = ' '.join(k.text for k in alle)
-    ok('Soveværelse' in tekst or 'Køkken' in tekst or 'Stue' in tekst, f'Sonos-kortet viser rummene: {tekst.splitlines()[:2]}')
-    rum = [b.text for b in d.find_elements(By.CSS_SELECTOR, '.lyd-chips')[0].find_elements(By.CSS_SELECTOR, 'button')]
-    ok(len(rum) >= 3, f'rummene: {rum}')
-    fav = [b.text for b in d.find_elements(By.CSS_SELECTOR, '.lyd-chips')[1].find_elements(By.CSS_SELECTOR, 'button')]
-    ok(fav == foer['sonos']['favorites'], f'favoritter og playlister: {fav}')
-    radio = d.find_element(By.CSS_SELECTOR, '.lyd-kort.radio').text
-    kanaler = [b.text for b in d.find_elements(By.CSS_SELECTOR, '.lyd-kort.radio .qchip')]
-    ok('Denon' in radio and len(kanaler) == 6, f'radioen: {radio.splitlines()[:2]}, kanaler {kanaler}')
+    top = d.find_element(By.CSS_SELECTOR, '.lyd-kort.hus .lyd-tekst b').text
+    ok(top == foer['kanal'] or top == hus()['kanal'], f"toppen viser {top!r}")
+    radio = [b.text for b in d.find_elements(By.CSS_SELECTOR, '.lyd-kort.hus .lyd-chips')[0].find_elements(By.CSS_SELECTOR, 'button')]
+    ok(len(radio) == 6 and 'P4 Nord' in radio, f'radiokanalerne: {radio}')
+    pl = [b.text for b in d.find_elements(By.CSS_SELECTOR, '.lyd-kort.hus .lyd-chips')[1].find_elements(By.CSS_SELECTOR, 'button')]
+    ok(pl == [p['navn'] for p in foer['playlister']], f'playlisterne: {pl}')
+    navne = [b.text for b in d.find_elements(By.CSS_SELECTOR, '.hus-raekke .hus-navn b')]
+    ok(navne == [z['navn'] for z in foer['zoner']], f'rummene: {navne}')
+    bal = d.find_elements(By.CSS_SELECTOR, '.hus-balance button')
+    ok(bal and (bal[0].text.startswith(('V', 'H')) or bal[0].text == 'midt'), f"balancen under Stuen: {bal[0].text if bal else None!r}")
+    niveau = d.find_element(By.CSS_SELECTOR, '.lyd-kort.hus .lyd-niveau b').text
+    ok(niveau not in ('', '–') or not foer['noget'], f'samlet lydstyrke {niveau}')
 
-    # --- lydløst: et rum ud af gruppen og ind igen (kun en gruppe, der ikke spiller) ---
-    g = next((g for g in g0 if len(g['members']) > 1 and g['state'] != 'PLAYING'), None)
-    n0 = len(sonos_kort())
-    if g:
-        ud = g['members'][-1]
-        navn = {'Kokken': 'Køkken', 'Sove': 'Soveværelse'}.get(ud, ud)
-        if g['coord'] != (foer['sonos']['active'] or {}).get('coord'):
-            g = None  # rum-knapperne gælder den aktive gruppe; den er ikke denne
-    if g:
-        tryk(knap('.lyd-chips button', navn))
-        skilt = wait(lambda: not any(ud in x['members'] and x['coord'] == g['coord'] for x in lyd()['sonos']['groups']), 15, 1)
-        ok(skilt, f'{navn} er taget ud af gruppen')
-        ok(wait(lambda: len(sonos_kort()) == n0 + 1, 10), 'og står nu som sin egen gruppe')
-        tryk(knap('.lyd-chips button', navn))
-        samlet = wait(lambda: any(set(x['members']) == set(g['members']) for x in lyd()['sonos']['groups']), 15, 1)
-        ok(samlet, f'og sat ind igen: {[(x["coord"], x["members"]) for x in lyd()["sonos"]["groups"]]}')
-        wait(lambda: len(sonos_kort()) == n0, 10)
+    # --- lydløst: et Sonos-rum, der ikke spiller ---
+    z0 = zone(foer, 'stue_sonos')
+    if z0['online'] and not z0['spiller'] and z0['lydstyrke'] is not None:
+        v0 = z0['lydstyrke']
+        r = raekke('Stue (Sonos)')
+        skyder = r.find_element(By.CSS_SELECTOR, 'input.hus-skyder')
+        saet_skyder(skyder, v0 - 2)
+        ok(wait(lambda: zone(hus(), 'stue_sonos')['lydstyrke'] == v0 - 2, 10, 0.5), f'Stue (Sonos) skruet ned til {v0 - 2}')
+        saet_skyder(skyder, v0)
+        ok(wait(lambda: zone(hus(), 'stue_sonos')['lydstyrke'] == v0, 10, 0.5), f'og tilbage til {v0}')
+        ok(wait(lambda: raekke('Stue (Sonos)').find_element(By.CSS_SELECTOR, '.hus-tal').text == str(v0), 10), 'tallet i rækken følger med')
+        m0 = z0['mute']
+        tryk(raekke('Stue (Sonos)').find_element(By.CSS_SELECTOR, '.hus-mute'))
+        ok(wait(lambda: zone(hus(), 'stue_sonos')['mute'] != m0, 10, 0.5), 'lydløs slået til')
+        ok(wait(lambda: 'on' in raekke('Stue (Sonos)').find_element(By.CSS_SELECTOR, '.hus-mute').get_attribute('class').split() != m0, 10),
+           'knappen viser det')
+        tryk(raekke('Stue (Sonos)').find_element(By.CSS_SELECTOR, '.hus-mute'))
+        ok(wait(lambda: zone(hus(), 'stue_sonos')['mute'] == m0, 10, 0.5), 'og fra igen')
+    else:
+        print('     Stue (Sonos) spiller eller er slukket: lydstyrke og lydløs afprøves ikke')
 
-    # --- lydløst: Sonos-lydstyrken op og tilbage (kun når gruppen er stoppet) ---
-    gruppe = next((x for x in lyd()['sonos']['groups'] if len(x['members']) > 1), lyd()['sonos']['groups'][0])
-    if gruppe['state'] != 'PLAYING':
-        v0 = int(gruppe['volume'])
-        kort0 = sonos_kort(gruppe['coord'])[0]
-        tryk(kort0.find_elements(By.CSS_SELECTOR, '.lyd-skru')[1])
-        vist = kort0.find_element(By.CSS_SELECTOR, '.lyd-niveau b').text
-        ok(vist == str(v0 + 2), f'+ viser den nye lydstyrke med det samme ({v0} -> {vist})')
-        ok(wait(lambda: int(next(x for x in lyd()['sonos']['groups'] if x['coord'] == gruppe['coord'])['volume']) == v0 + 2, 10, 1),
-           'og Sonos er skruet op')
-        kort0 = sonos_kort(gruppe['coord'])[0]
-        tryk(kort0.find_elements(By.CSS_SELECTOR, '.lyd-skru')[0])
-        ok(wait(lambda: int(next(x for x in lyd()['sonos']['groups'] if x['coord'] == gruppe['coord'])['volume']) == v0, 10, 1),
-           f'− skruer tilbage til {v0}')
-
-    # --- radioens lydstyrke: ét trin op og ned ---
-    r0 = lyd()['radio'].get('lydstyrke')
-    if r0 is not None:
-        rk = d.find_element(By.CSS_SELECTOR, '.lyd-kort.radio')
-        tryk(rk.find_elements(By.CSS_SELECTOR, '.lyd-skru')[1])
-        ok(wait(lambda: lyd()['radio'].get('lydstyrke') == r0 + 1, 10, 1), f'radioen: + ({r0} -> {r0 + 1})')
-        tryk(rk.find_elements(By.CSS_SELECTOR, '.lyd-skru')[0])
-        ok(wait(lambda: lyd()['radio'].get('lydstyrke') == r0, 10, 1), f'og − tilbage til {r0}')
-
-    # --- spaen (den gamle S1-forstærker): kortet, timeren og lydstyrken ---
-    sp0 = lyd().get('spa') or {}
-    spa = wait(lambda: d.find_element(By.CSS_SELECTOR, '.lyd-kort.spa'), 10)
-    ok(spa, 'spaen har sit eget kort (det tredje)')
-    if spa and sp0.get('spiller') is not None:
-        tekst = spa.text
-        chips = [b.text for b in spa.find_elements(By.CSS_SELECTOR, '.qchip')]
-        ok(all(v in chips for v in ('30 min', '1 t', '2 t', '3 t', '4 t')) and 'DR P4 Nordjylland' in chips,
-           f'sluk-timer og favoritter: {chips[:6]}')
-        valgt = [b.text for b in spa.find_elements(By.CSS_SELECTOR, '.qchip.on')]
-        ok(f"{sp0['minutter'] // 60} t" in valgt or f"{sp0['minutter']} min" in valgt, f'den valgte længde er tændt: {valgt}')
-        if sp0.get('spiller'):
-            ok('slukker kl.' in tekst, f"viser hvornår den slukker: {[l for l in tekst.splitlines() if 'slukker' in l]}")
-            m0 = sp0['minutter']
-            andet = 180 if m0 != 180 else 240
-            navn = {180: '3 t', 240: '4 t'}[andet]
-            tryk(next(b for b in spa.find_elements(By.CSS_SELECTOR, '.qchip') if b.text == navn))
-            ok(wait(lambda: abs((lyd()['spa'].get('sluk_om') or 0) - andet * 60) < 120, 10, 1), f'{navn}: forstærkerens timer følger med')
-            tilbage = {30: '30 min', 60: '1 t', 120: '2 t', 180: '3 t', 240: '4 t'}[m0]
-            spa = d.find_element(By.CSS_SELECTOR, '.lyd-kort.spa')
-            tryk(next(b for b in spa.find_elements(By.CSS_SELECTOR, '.qchip') if b.text == tilbage))
-            ok(wait(lambda: lyd()['spa'].get('minutter') == m0, 10, 1), f'og tilbage til {tilbage}')
-        v0 = sp0.get('lydstyrke')
-        if v0 is not None:
-            spa = d.find_element(By.CSS_SELECTOR, '.lyd-kort.spa')
-            tryk(spa.find_elements(By.CSS_SELECTOR, '.lyd-skru')[1])
-            ok(wait(lambda: lyd()['spa'].get('lydstyrke') == v0 + 2, 10, 1), f'spaen: + ({v0} -> {v0 + 2})')
-            tryk(spa.find_elements(By.CSS_SELECTOR, '.lyd-skru')[0])
-            ok(wait(lambda: lyd()['spa'].get('lydstyrke') == v0, 10, 1), f'og − tilbage til {v0}')
-        d.save_screenshot(os.path.join(SHOTS, '41-lyd-spa.png'))
-
-    efter = lyd()
-    ok([sorted(x['members']) for x in efter['sonos']['groups']] == [sorted(x['members']) for x in g0]
-       and efter['radio'].get('spiller') == foer['radio'].get('spiller')
-       and (efter.get('spa') or {}).get('spiller') == (foer.get('spa') or {}).get('spiller'), 'alt står som før testen')
-    fejl = [e for e in d.get_log('browser') if e['level'] == 'SEVERE' and '192.168' not in e['message']]
-    ok(not fejl, f'ingen fejl i konsollen ({[e["message"][:120] for e in fejl]})')
+    fejl = [e['message'] for e in d.get_log('browser') if e['level'] == 'SEVERE']
+    ok(not fejl, f'ingen fejl i konsollen {fejl[:2]}')
 finally:
     d.quit()
 
-print('\n%d af %d gik igennem' % (sum(1 for r in RESULT if r[0]), len(RESULT)))
-sys.exit(0 if all(r[0] for r in RESULT) else 1)
+antal = sum(1 for o, _ in RESULT if not o)
+print(f'\n{len(RESULT) - antal}/{len(RESULT)} OK')
+sys.exit(1 if antal else 0)

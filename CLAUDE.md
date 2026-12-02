@@ -49,6 +49,28 @@ er lette at snuble over.
 - Deploy = FTP only (`.ftp-credentials`, delt med de andre aogj.com-projekter). Kør
   `?action=migrate` én gang efter første deploy for at oprette tabeller.
 
+## 2026-12-02: fanen Lyd er Hele huset og spaen
+
+- **Fanen Lyd viser det samme som panelet i `sonos-tray` på BOOK6** (Allans ønske): kortet
+  **Hele huset** og kortet **Spaen**. Kortene for Sonos-grupperne og HEOS-radioen (2026-11-17) er
+  væk, for Hele huset gør det samme; `lydStatus`/`sonosKommando`/`radioKommando` i `lib/tv.ts`
+  bruges ikke længere.
+- **Hele huset** er `/api/hus` i `tv-helper` (projektet `tv`; Music Assistant spiller radio og
+  YouTube-playlister i takt i køkkenet og stuen): ▶/⏸, ⏮ ⏭ på en playliste (står altid i
+  layoutet, usynlige ellers, så intet flytter sig), − og + lægger alle rum på samme lydstyrke ± 2,
+  kanalerne, playlisterne og rummene med afkrydsning (med), lydløs og lydstyrke. Under Stuen
+  ligger balancen (kun AirPlay, aldrig tv'et), som sendes først, når skyderen slippes, fordi
+  Music Assistant genstarter afspilningen ved hver ændring. Rummenes skydere sender kun den
+  nyeste værdi, ét kald ad gangen. Alle tal er på Sonos' skala; `tv-helper` oversætter til
+  Denon'ens.
+- **Spaen** er uændret, men tilstanden kommer fra `GET /api/spa` (ny i `tv-helper`) i stedet for
+  `/api/lyd`, som også spurgte Sonos og Denon'ens radio. Fanen spørger `/api/hus` og `/api/spa`
+  hvert 3. sekund (hvert sekund, mens et tryk venter).
+- **Android:** `AndroidHost.tvKald` tillader alle stier under `/api/`, så ingen ny app-version.
+- **Test:** `test/test_lyd.py` er skrevet om: 16 tjek med kun lydløse handlinger (Stue (Sonos) ±2
+  og lydløs til og fra, når den ikke spiller). Selenium findes kun i `scraper/.venv`:
+  `scraper/.venv/bin/python test/testproxy.py &` og `scraper/.venv/bin/python test/test_lyd.py`.
+
 ## 2026-11-30 (eftermiddag): fanen Stuen er fjernet
 
 Allans valg. Film og serier ses fra **Kodi på tv'et** (`kodi-lg`, disken over NFS/SMB), og

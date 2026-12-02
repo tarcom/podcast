@@ -211,6 +211,46 @@ export type SpaStatus = {
 export type LydStatus = { sonos: SonosStatus; radio: RadioStatus; spa?: SpaStatus }
 
 export const lydStatus = () => kald<LydStatus>('GET', '/api/lyd', undefined, 15000)
+
+// ---------- Hele huset (2026-12-02) ----------
+// Radio og YouTube-playlister i takt i køkkenet (Sonos) og stuen (Denon) gennem Music Assistant —
+// det samme som panelet i sonos-tray på BOOK6. Lydstyrker er på Sonos' skala 0-100; tv-helper
+// oversætter til Denon'ens. Se tv/README.md (/api/hus).
+export type HusZone = {
+  id: string // kokken, stuen, stue_sonos, sove, kontor
+  navn: string
+  kan_med: boolean
+  foelger: boolean // hænges på køkkenet (Play:1'erne): kan kun være med, når køkkenet er
+  med: boolean
+  online: boolean
+  lydstyrke: number | null
+  mute: boolean
+  spiller: boolean
+  hus: boolean // spiller med i huset lige nu
+  andet: string | null // det, rummet ellers spiller
+  denon?: number | null
+  tv?: boolean
+  balance?: number // kun stuen: -100 venstre … 100 højre (kun AirPlay, aldrig tv'et)
+}
+export type HusStatus = {
+  spiller: boolean
+  noget: boolean
+  kilde: 'radio' | 'playliste' | 'podcast'
+  kanal: string
+  titel: string | null
+  kanaler: string[]
+  playlister: { uri: string; navn: string }[]
+  zoner: HusZone[]
+  travl: string | null
+  fejl: string | null
+  nede?: boolean
+}
+export const husStatus = () => kald<HusStatus>('GET', '/api/hus', undefined, 15000)
+/** spil {kanal|playliste}, stop_alt, med {zone, til}, lyd {delta|saet}, mute {zone, til},
+ *  naeste, forrige, balance {vaerdi}. Spil/stop/med svarer med det samme (travl i status). */
+export const husKommando = (data: Record<string, unknown>) =>
+  kald<{ ok: boolean; lydstyrker?: Record<string, number>; balance?: number }>('POST', '/api/hus', data, 20000)
+export const spaStatus = () => kald<SpaStatus>('GET', '/api/spa', undefined, 15000)
 export const sonosKommando = (kommando: string, felter: Record<string, string | number> = {}) =>
   kald<{ ok?: boolean }>('POST', '/api/sonos', { kommando, ...felter }, 20000)
 export const sonosCover = (rooms: string) =>
