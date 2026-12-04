@@ -392,6 +392,7 @@ export default function Lyd({ aktiv }: { aktiv: boolean }) {
                     </div>
                   </>
                 )}
+                {h.ytm && <p className="lyd-ytm">{h.ytm}</p>}
 
                 <div className="hus-rum">
                   {zoner.map((z) => {

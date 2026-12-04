@@ -240,6 +240,8 @@ export type HusStatus = {
   titel: string | null
   kanaler: string[]
   playlister: { uri: string; navn: string }[]
+  /** Besked, når Music Assistants login til YouTube Music er udløbet (ellers null) */
+  ytm?: string | null
   zoner: HusZone[]
   travl: string | null
   fejl: string | null
