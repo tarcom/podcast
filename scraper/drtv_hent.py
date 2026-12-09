@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -114,12 +115,45 @@ def dr_stream(ep_id):
     raise RuntimeError(f"ingen StandardVideo hos DR: {[s.get('accessService') for s in streams]}")
 
 
+class IkkeKlar(Exception):
+    """DR har kun live-arkivet, og det vokser stadig. Prøv igen ved næste kørsel."""
+
+
+def live_arkiv_slut(url):
+    """Slut-tiden på DR's live-arkiv (master-archive.m3u8?...&endTime=), ellers None.
+
+    Lige efter udsendelsen giver DR kun et vindue på 6 timer i live-arkivet. yt-dlp henter det
+    som en live-stream, til endTime er nået, og ramte derfor timeouten på 3 timer hver gang,
+    før det rigtige afsnit (VOD) blev hentet ved næste kørsel."""
+    if "/hls/live/" not in url:
+        return None
+    m = re.search(r"[?&]endTime=(\d+)", url)
+    return int(m.group(1)) if m else None
+
+
+def koer(cmd, timeout):
+    """subprocess.run med egen procesgruppe: ved timeout stoppes også ffmpeg, som yt-dlp har
+    startet. Ellers blev ffmpeg ved med at skrive i en slettet fil (24/11-9/12 2026, 9 GB)."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         start_new_session=True)
+    try:
+        ud, fejl = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, ud, fejl)
+
+
 def hent(ep_id, navn):
     url = dr_stream(ep_id)
+    slut = live_arkiv_slut(url)
+    if slut and slut > time.time():
+        raise IkkeKlar()
     arbejde = TMP / navn
     shutil.rmtree(arbejde, ignore_errors=True)
     arbejde.mkdir(parents=True)
-    r = subprocess.run(
+    r = koer(
         [str(YTDLP), "--quiet", "--no-warnings", "--no-progress",
          # Skulle et lydspor i streamen være oplæste undertekster ("SpokenSubtitles"), skal det ikke med
          "-f", "bv*[format_id!*=SpokenSubtitles]+ba[format_id!*=SpokenSubtitles]"
@@ -128,7 +162,7 @@ def hent(ep_id, navn):
          "--no-write-subs", "--no-embed-subs",  # ingen undertekster (Allans valg)
          "--concurrent-fragments", "4", "--retries", "10", "--fragment-retries", "10",
          "-o", str(arbejde / f"{navn}.%(ext)s"), url],
-        capture_output=True, text=True, timeout=3 * 3600)
+        timeout=3 * 3600)
     videoer = [f for f in arbejde.iterdir() if f.suffix in (".mp4", ".mkv")]
     if r.returncode != 0 or not videoer:
         shutil.rmtree(arbejde, ignore_errors=True)
@@ -165,6 +199,8 @@ def main():
                 return
             try:
                 maal, stoerrelse = hent(ep_id, mappenavn(ep["title"], udgivet))
+            except IkkeKlar:
+                continue  # tæller ikke som et forsøg; næste kørsel er om en halv time
             except Exception as e:
                 post.update(titel=ep["title"], forsoeg=post.get("forsoeg", 0) + 1)
                 state[ep_id] = post
