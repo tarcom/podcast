@@ -78,6 +78,8 @@ DR flyttede til en ny platform, og to ting gik i stykker:
     `283ba39a2cf31d3b81e922b8` = sidens `CLIENT_OIDC_CLIENT_ID`, offentlig, ingen hemmelighed),
     **gemmer det nye refresh-token straks** (DR udsteder et nyt hver gang) og veksler så med
     `POST /authorization/exchange` til et `UserAccount`-token til `/account/items/<uuid>/videos`.
+    Svaret er en liste af `{Token, TokenType, Expires, IsRefreshable}` (aflæst i DR's webapp,
+    modul 2197); kommer der kun ét token, bruger DR's app det som begge typer, og det gør vi også.
     Det fornyes mindst hver 20. time, også uden noget at hente, så det ikke dør i en pause.
     **Kun `drtv_hent.py` må forny det** (under `/tmp/drtv_hent.lock`); to, der fornyer samme
     token, kan ugyldiggøre det.

@@ -197,8 +197,14 @@ def dr_konto(ny=False):
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"DR TV /authorization/exchange: HTTP {e.code} "
                            f"{e.read()[:300].decode('utf-8', 'replace')}") from None
+    # DR svarer med en liste af {Token, TokenType, Expires, IsRefreshable}. Kommer der kun ét
+    # token, bruger DR's egen webapp det både som UserAccount og UserProfile; det gør vi også.
     tokens = svar if isinstance(svar, list) else (svar.get("tokens") or [])
-    _konto = next((x.get("value") for x in tokens if x.get("type") == "UserAccount"), None)
+    tokens = [(x.get("TokenType") or x.get("type"), x.get("Token") or x.get("value"))
+              for x in tokens if isinstance(x, dict)]
+    _konto = next((v for typ, v in tokens if typ == "UserAccount" and v), None)
+    if not _konto and len(tokens) == 1:
+        _konto = tokens[0][1]
     if not _konto:
         raise RuntimeError(f"DR TV gav intet konto-token: {str(svar)[:300]}")
     return _konto
