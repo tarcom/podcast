@@ -30,7 +30,7 @@ export type EpisodeRow = {
   kind?: 'torrent' // hentet af qBittorrent på HTPC (listTorrents) — hverken podcast eller TV
   sizeBytes?: number // kun torrents
   rawName?: string // kun torrents: navnet på disken (/5TB_DISK/Torrents/<navn>) — til "Afspil på tv'et"
-  hash?: string // kun torrents: infohash'en, eller sha1('drtv:'+DR's nummer) for et DR TV-afsnit hentet som video
+  hash?: string // kun torrents: infohash'en, eller sha1('drtv:'+drtvNummer()) for et DR TV-afsnit hentet som video
   videoId?: string // YouTube-udgaven af afsnittet (vodcast), fundet af HTPC — se api/video.php og Video.tsx
   videoDurationSec?: number // videoens længde; lyden er ofte længere (reklamer sat ind), se Video.tsx
   savedDurationSec?: number // lydens længde, da positionSec blev gemt (lydfilen med reklamer, ikke feedets tal)

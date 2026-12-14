@@ -18,13 +18,17 @@ declare(strict_types=1);
  *
  * FÆLDER der kostede tid:
  *   - `sub` skal være **Anonymous2**. `sub=Anonymous` giver 401 på alt.
- *   - Værten er **prod95-cdn.dr-massive.com** (fra sidens egen `env.CLIENT_SERVICE_CDN_URL`).
- *     Den ældre `production-cdn.dr-massive.com` svarer 401 uanset parametre.
+ *   - Værten er **api.drtv-platform.dr.dk** (sidens egen `env.CLIENT_SERVICE_CDN_URL`) siden DR's
+ *     nye platform ca. 2026-12-05. Den gamle `prod95-cdn.dr-massive.com` svarer stadig, men står
+ *     stille på 3.-5. december, så intet nyt kom med (Deadline, Debatten osv. manglede 7.-14/12).
+ *     Tjek værten i sidens HTML, hvis afsnittene igen holder op med at komme.
  *   - Afsnittene har hverken `broadcastDate` eller `releaseDate` — datoen ligger i
  *     `customFields.AvailableFrom` (UTC ISO). Uden den ville alt lande i "Uden dato" i køen.
+ *   - **Id'et er et UUID på den nye platform**, og nye afsnit har en kort sti uden nummer
+ *     (`/episode/deadline-xdb7w`); de gamle beholder `…_637632`. Nøglen er derfor `drtv_key()`.
  */
 
-const DRTV_API = 'https://prod95-cdn.dr-massive.com/api';
+const DRTV_API = 'https://api.drtv-platform.dr.dk/api';
 const DRTV_WEB = 'https://www.dr.dk/drtv';
 const DRTV_MAX_EPISODES = 40;
 // Vilkårlig, men fast: API'et kræver blot at parameteren er der.
@@ -154,6 +158,21 @@ function drtv_series_by_path(string $path): ?array
     return drtv_feed_object($item, $showPath);
 }
 
+/**
+ * Et afsnits faste nøgle ud fra stien: DR's nummer, hvis stien slutter på et
+ * (`/episode/deadline_-nej-til-palantir_637632` -> `637632`), ellers sidste del af stien
+ * (`/episode/deadline-xdb7w` -> `deadline-xdb7w`). Samme regel som `drtvNummer()` i App.tsx,
+ * `drtv_id()` i scraper/drtv_hent.py og `/api/find?drtv=` i tv-helper. Gamle afsnit beholder
+ * dermed deres episode_id (og hørt-tilstand), selvom DR's id nu er et UUID.
+ */
+function drtv_key(string $epPath): ?string
+{
+    if (!preg_match('~^/episode/([a-z0-9_-]+)$~i', $epPath, $m)) {
+        return null;
+    }
+    return preg_match('~_(\d+)$~', $m[1], $n) ? $n[1] : strtolower($m[1]);
+}
+
 /** Afsnittene på en serie-side: den aktuelle sæson, ellers hvad der ligger i sidens lister. */
 function drtv_episode_items(array $data): array
 {
@@ -195,8 +214,8 @@ function drtv_refresh_feed(PDO $pdo, int $feedId, string $seriesUrl, int $max = 
     $rows = [];
     foreach ($items as $e) {
         $epPath = trim((string) ($e['path'] ?? ''));
-        $drId = (int) ($e['id'] ?? 0);
-        if ($epPath === '' || $drId === 0) {
+        $drId = drtv_key($epPath);
+        if ($drId === null) {
             continue;
         }
         $from = trim((string) (($e['customFields'] ?? [])['AvailableFrom'] ?? ''));
@@ -221,11 +240,23 @@ function drtv_refresh_feed(PDO $pdo, int $feedId, string $seriesUrl, int $max = 
     $rows = array_slice($rows, 0, $max);
 
     $known = [];
-    $q = $pdo->prepare('SELECT episode_id FROM podcast_episodes WHERE feed_id = :f');
+    $byTitle = [];
+    $q = $pdo->prepare('SELECT episode_id, title, published_at FROM podcast_episodes WHERE feed_id = :f');
     $q->execute(['f' => $feedId]);
     foreach ($q->fetchAll() as $r) {
         $known[(int) $r['episode_id']] = true;
+        $byTitle[$r['title'] . '|' . $r['published_at']] = (int) $r['episode_id'];
     }
+    // Har DR givet et afsnit en ny sti (som ved flytningen til den nye platform, fx Signe Moldes
+    // Roadshow 5/12: `…_634944` -> `/episode/00212717030`), får det en ny nøgle. Samme titel og
+    // tidspunkt er samme afsnit: genbrug id'et, så det ikke står to gange, og hørt-tilstanden følger med.
+    foreach ($rows as &$r) {
+        $old = $byTitle[$r['title'] . '|' . $r['pub']] ?? null;
+        if (!isset($known[$r['ep']]) && $old !== null) {
+            $r['ep'] = $old;
+        }
+    }
+    unset($r);
 
     $upsert = $pdo->prepare(
         'INSERT INTO podcast_episodes

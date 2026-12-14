@@ -123,11 +123,14 @@ function tvErBrugt(): void {
   savePref('stuenBrugt', true)
 }
 
-// DR's nummer på et DR TV-afsnit (…/drtv/episode/deadline_633509) — det samme, som
-// podcast/scraper/drtv_hent.py gemmer det hentede afsnit under.
+// Nøglen for et DR TV-afsnit, den samme som podcast/scraper/drtv_hent.py gemmer det hentede
+// afsnit under: DR's nummer (…/drtv/episode/deadline_633509), ellers stien på DR's nye
+// platform, hvor nye afsnit ikke har et nummer (…/drtv/episode/deadline-xdb7w).
 function drtvNummer(ep: EpisodeRow): string | null {
-  const m = /\/drtv\/episode\/[^?#]*_(\d+)/.exec(ep.linkUrl || '')
-  return m ? m[1] : null
+  const m = /\/drtv\/episode\/([A-Za-z0-9_-]+)/.exec(ep.linkUrl || '')
+  if (!m) return null
+  const n = /_(\d+)$/.exec(m[1])
+  return n ? n[1] : m[1].toLowerCase()
 }
 async function sha1Hex(tekst: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(tekst))

@@ -49,6 +49,44 @@ er lette at snuble over.
 - Deploy = FTP only (`.ftp-credentials`, delt med de andre aogj.com-projekter). Kør
   `?action=migrate` én gang efter første deploy for at oprette tabeller.
 
+## 2026-12-14: DR TV's nye platform — ny vært, nye afsnitsnøgler og DR-login på HTPC
+
+**Fra ca. 5/12 kom intet nyt fra DR TV** (Deadline, Debatten …), hverken i køen eller i Torrents.
+DR flyttede til en ny platform, og to ting gik i stykker:
+
+- **Ny API-vært: `api.drtv-platform.dr.dk/api`** (dr.dk/drtv's `env.CLIENT_SERVICE_URL`). Den gamle
+  `prod95-cdn.dr-massive.com` svarer stadig 200, men står stille på 3.-5. december, så det
+  så ud, som om DR intet havde sendt. Tjek værten i sidens HTML, hvis det sker igen.
+- **Nye afsnit har ingen nummer i stien** (`/episode/deadline-xdb7w`), og `id` er et UUID. Nøglen
+  for et afsnit er derfor **DR's nummer, hvis stien slutter på `_<tal>`, ellers sidste del af
+  stien** (`deadline-xdb7w`), samme regel fire steder: `drtv_key()` i `api/drtv.php`,
+  `drtv_id()` i `scraper/drtv_hent.py`, `drtvNummer()` i `App.tsx` og `/api/find?drtv=` i
+  `tv-helper` (repoet `tv`). Gamle afsnit beholder deres nummer og dermed episode_id og
+  hørt-tilstand. **Skifter DR et afsnits sti** (Signe Moldes Roadshow 5/12 blev til
+  `/episode/00212717030`), genbruger `drtv_refresh_feed()` id'et ved samme titel og tidspunkt,
+  og `drtv_hent.py` henter det ikke igen, når mappen findes i Torrents (`mappe_findes`).
+- **Video kræver et DR-login.** For en anonym bruger står alle afsnit som "Coming Soon Offer"
+  (`sub=Anonymous2`), og det anonyme token fra `isl.dr-massive.com` virker ikke på den nye vært.
+  Med `sub=Registered` er de "Free Offer / Available". HTPC er derfor logget ind på DR:
+  - **`scraper/drtv_login.sh` + `drtv_login.mjs`** åbner DR TV i Chrome på HTPC's skærm (egen
+    profil `~/.config/drtv-chrome`, DevTools på 127.0.0.1:9341). **Allan logger selv ind over
+    RustDesk**; scriptet læser kun DR-appens `localStorage['oidc.tokens']`, fjerner loginet fra
+    profilen, lukker vinduet og gemmer refresh-tokenet i **`scraper/drtv_login.json`** (600,
+    gitignoreret, køretidstilstand, ikke i `hemmeligheder.sh`). Genvej: «Log ind på DR TV» under
+    Aktiviteter, eller `systemd-run --user --collect --unit=drtv-login ~/podcast/scraper/drtv_login.sh`.
+  - **`dr_konto()` i `drtv_hent.py`** fornyer tokenet hos `login.dr.dk/oidc/token` (klient
+    `283ba39a2cf31d3b81e922b8` = sidens `CLIENT_OIDC_CLIENT_ID`, offentlig, ingen hemmelighed),
+    **gemmer det nye refresh-token straks** (DR udsteder et nyt hver gang) og veksler så med
+    `POST /authorization/exchange` til et `UserAccount`-token til `/account/items/<uuid>/videos`.
+    Det fornyes mindst hver 20. time, også uden noget at hente, så det ikke dør i en pause.
+    **Kun `drtv_hent.py` må forny det** (under `/tmp/drtv_hent.lock`); to, der fornyer samme
+    token, kan ugyldiggøre det.
+  - **Mangler loginet, eller afviser login.dr.dk det:** én log-linje, ét login-vindue og én mail
+    (`drtv_login_status.json` husker det; slettes, når loginet virker igen). Afsnittene tæller ikke
+    som fejlede forsøg og hentes, når loginet er tilbage (inden for `DAGE`).
+  - Device-login (kode på telefonen) var pænere, men DR's webklient må ikke bruge det
+    (`unauthorized_client`).
+
 ## 2026-12-02 (eftermiddag): "Afspil på …", Hele huset og Store Penge
 
 - **"Afspil på …" viser ikke længere Telefonen** (den orange Afspil-knap er telefonen), og
@@ -1115,12 +1153,9 @@ dato) og i appens 🧲 Torrent. Robinson (Viaplay) er kopibeskyttet og kommer ik
   `flock`): læser afsnitslisten fra appens egen cache (`episodes.feed`, som `tick.py` holder
   frisk) og henter i bedste kvalitet (DR's egne programmer er uden DRM: H.264
   op til 1080p50, ca. 1,6 GB for en halv time). Ingen undertekster (Allans valg). Kun afsnit fra de sidste 7 dage.
-  **Stream-adressen slår scriptet selv op** (`dr_stream`): anonymt token fra
-  `isl.dr-massive.com/api/authorization/anonymous-sso` og så
-  `production.dr-massive.com/api/account/items/<nummer>/videos` med afsnittets **numeriske** id fra
-  linket (`…_633509`). yt-dlp får kun HLS-adressen. **yt-dlp's eget DR-modul virker ikke siden ca.
-  2026-10-30:** DR-siden har nu et UUID som id, API'et svarer 400 på det, og rettelsen (yt-dlp PR
-  #17980) var ikke flettet pr. 2026-11-13. Alt fejlede derfor fra 2/11 til 13/11.
+  **Stream-adressen slår scriptet selv op** (`dr_stream`) på DR's nye platform med HTPC's DR-login;
+  se afsnittet om den nye platform (2026-12-14) øverst. yt-dlp får kun HLS-adressen. **yt-dlp's
+  eget DR-modul virker ikke** (først UUID-id'et fra ca. 2026-10-30, så den nye platform).
   **API'et giver flere udgaver** (`accessService`); kun `StandardVideo` hentes, ikke oplæste
   undertekster, tegnsprog eller synstolkning. `-f` udelukker desuden et lydspor med "SpokenSubtitles"
   i navnet. "English" og "English_2" er DR's fejlmærkning af den danske lyd i 192/128 kbps; yt-dlp
