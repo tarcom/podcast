@@ -83,9 +83,14 @@ DR flyttede til en ny platform, og to ting gik i stykker:
     Det fornyes mindst hver 20. time, også uden noget at hente, så det ikke dør i en pause.
     **Kun `drtv_hent.py` må forny det** (under `/tmp/drtv_hent.lock`); to, der fornyer samme
     token, kan ugyldiggøre det.
-  - **Mangler loginet, eller afviser login.dr.dk det:** én log-linje, ét login-vindue og én mail
-    (`drtv_login_status.json` husker det; slettes, når loginet virker igen). Afsnittene tæller ikke
-    som fejlede forsøg og hentes, når loginet er tilbage (inden for `DAGE`).
+  - **Mangler loginet, eller afviser login.dr.dk det:** én log-linje og én mail, og login-vinduet
+    åbnes (`drtv_login_status.json` husker det; slettes, når loginet virker igen). **Vinduet åbnes
+    igen højst hver 12. time** (`VINDUE_IGEN`), hvis det er lukket uden login: CarCrawler2's
+    `run_extension.sh` lukker al Chrome på HTPC kl. 5.58 (`pkill -x chrome`). Afsnittene tæller
+    ikke som fejlede forsøg og hentes, når loginet er tilbage (inden for `DAGE`).
+  - **Afprøvet 2026-12-15:** login, fornyelse, veksling og hentning virker (Deadline 7.-14/12 og
+    Debatten 10/12 hentet lige efter loginet; 7/12 med `d.DAGE = 14` i hånden). Hvor længe DR
+    lader et refresh-token leve, vides ikke; dør det, kommer mailen.
   - Device-login (kode på telefonen) var pænere, men DR's webklient må ikke bruge det
     (`unauthorized_client`).
 

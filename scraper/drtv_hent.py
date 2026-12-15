@@ -59,6 +59,8 @@ DAGE = 7
 MAX_FORSOEG = 6
 MIN_FRI = 50 * 10**9  # oprydning.py holder 500 GB fri; det her er kun nødbremsen
 HOLD_I_LIVE = 20 * 3600  # forny loginet mindst så ofte, også uden noget at hente (fx i juleferien)
+VINDUE_IGEN = 12 * 3600  # åbn login-vinduet igen højst hver 12. time; CarCrawler2 lukker al
+                         # Chrome på HTPC kl. 5.58 (pkill -x chrome i run_extension.sh)
 # DR TV's nye platform (dr.dk/drtv's env.CLIENT_SERVICE_URL) og DR's login (OIDC)
 DR_API = "https://api.drtv-platform.dr.dk/api"
 DR_OIDC_TOKEN = "https://login.dr.dk/oidc/token"
@@ -233,6 +235,8 @@ def aabn_login_vindue():
     ét login-vindue ad gangen."""
     env = dict(os.environ)
     env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    if subprocess.run(["systemctl", "--user", "is-active", "-q", "drtv-login"], env=env).returncode == 0:
+        return  # vinduet står der stadig
     r = subprocess.run(["systemd-run", "--user", "--collect", "--unit=drtv-login", str(HER / "drtv_login.sh")],
                        env=env, capture_output=True, text=True)
     if r.returncode == 0:
@@ -242,13 +246,14 @@ def aabn_login_vindue():
 
 
 def login_mangler(grund):
-    """Én log-linje, én mail og ét login-vindue pr. gang, loginet forsvinder."""
+    """Én log-linje og én mail pr. gang, loginet forsvinder. Login-vinduet åbnes igen højst hver
+    12. time, hvis det er blevet lukket uden login."""
     st = laes_json(LOGIN_STATUS, {})
     nu = int(time.time())
     if not st.get("siden"):
         st["siden"] = nu
         log(f"FEJL: DR-loginet mangler, henter ikke: {grund}")
-    if not st.get("vindue"):
+    if nu - st.get("vindue", 0) > VINDUE_IGEN:
         aabn_login_vindue()
         st["vindue"] = nu
     if not st.get("mail"):
